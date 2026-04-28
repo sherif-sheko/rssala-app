@@ -1,0 +1,27 @@
+kind = "mobile"
+previewPath = "/"
+title = "Schedo"
+version = "1.0.0"
+id = "artifacts/schedo"
+router = "expo-domain"
+
+[[integratedSkills]]
+name = "expo"
+version = "1.0.0"
+
+[[services]]
+ensurePreviewReachable = "/status"
+name = "expo"
+paths = [ "/" ]
+localPort = 24277
+
+[services.development]
+run = "pnpm --filter @workspace/schedo run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/schedo", "run", "build" ]
+run = [ "pnpm", "--filter", "@workspace/schedo", "run", "serve" ]
+
+[services.env]
+PORT = "24277"
+BASE_PATH = "/"

@@ -4,6 +4,10 @@
 
 pnpm workspace monorepo using TypeScript. Each package manages its own dependencies.
 
+## Artifacts
+
+- **Schedo** (`artifacts/schedo`) — Arabic-first mobile scheduling app (Expo). Schedules WhatsApp/SMS/Call/Email/Reminders with local notifications and quick-action launches into the destination app. Uses AsyncStorage for persistence. Cairo font for Arabic UI.
+
 ## Stack
 
 - **Monorepo tool**: pnpm workspaces
