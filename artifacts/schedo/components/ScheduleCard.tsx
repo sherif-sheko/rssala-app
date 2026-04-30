@@ -26,10 +26,19 @@ export function ScheduleCard({ item, onLongPress }: Props) {
   const date = new Date(item.scheduledAt);
   const isPast = date.getTime() < Date.now();
 
-  const subtitle =
-    item.type === "reminder"
-      ? item.message || "تذكير"
-      : item.recipientName || item.recipient;
+  const recipientCount = item.recipients?.length ?? 0;
+  const isGroup = item.whatsappTarget === "group";
+
+  let subtitle: string;
+  if (item.type === "reminder") {
+    subtitle = item.message || "تذكير";
+  } else if (isGroup) {
+    subtitle = "جروب واتساب";
+  } else if (recipientCount > 1) {
+    subtitle = `${recipientCount} جهات اتصال`;
+  } else {
+    subtitle = item.recipientName || item.recipient;
+  }
 
   return (
     <Pressable
@@ -81,6 +90,28 @@ export function ScheduleCard({ item, onLongPress }: Props) {
         >
           {formatTime(date)}
         </Text>
+        <View style={styles.badgeRow}>
+          {item.attachment?.kind === "image" ? (
+            <Feather name="image" size={11} color={colors.mutedForeground} />
+          ) : null}
+          {item.attachment?.kind === "audio" ? (
+            <Feather name="mic" size={11} color={colors.mutedForeground} />
+          ) : null}
+          {recipientCount > 1 ? (
+            <View style={styles.countPill}>
+              <Feather
+                name="users"
+                size={10}
+                color={colors.mutedForeground}
+              />
+              <Text
+                style={[styles.countText, { color: colors.mutedForeground }]}
+              >
+                {recipientCount}
+              </Text>
+            </View>
+          ) : null}
+        </View>
         {item.repeat !== "none" ? (
           <View style={styles.repeatRow}>
             <Feather name="repeat" size={11} color={colors.mutedForeground} />
@@ -142,6 +173,20 @@ const styles = StyleSheet.create({
     fontFamily: "Cairo_700Bold",
     fontSize: 14,
     textAlign: "left",
+  },
+  badgeRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  countPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 2,
+  },
+  countText: {
+    fontFamily: "Cairo_700Bold",
+    fontSize: 10,
   },
   repeatRow: {
     flexDirection: "row",

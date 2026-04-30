@@ -1,7 +1,9 @@
+import * as Clipboard from "expo-clipboard";
 import * as Linking from "expo-linking";
+import * as Sharing from "expo-sharing";
 import { Alert, Platform } from "react-native";
 
-import { ScheduleItem } from "./types";
+import { Recipient, ScheduleItem } from "./types";
 
 function cleanPhone(raw: string): string {
   return raw.replace(/[^+\d]/g, "");
@@ -9,11 +11,6 @@ function cleanPhone(raw: string): string {
 
 async function tryOpen(url: string): Promise<boolean> {
   try {
-    const supported = await Linking.canOpenURL(url);
-    if (!supported && Platform.OS !== "web") {
-      await Linking.openURL(url);
-      return true;
-    }
     await Linking.openURL(url);
     return true;
   } catch {
@@ -21,25 +18,153 @@ async function tryOpen(url: string): Promise<boolean> {
   }
 }
 
+async function openWhatsappContact(
+  phoneRaw: string,
+  text: string,
+): Promise<boolean> {
+  const phone = cleanPhone(phoneRaw).replace(/^\+/, "");
+  const enc = encodeURIComponent(text);
+  const native = phone
+    ? `whatsapp://send?phone=${phone}&text=${enc}`
+    : `whatsapp://send?text=${enc}`;
+  const ok = await tryOpen(native);
+  if (ok) return true;
+  const web = phone
+    ? `https://wa.me/${phone}?text=${enc}`
+    : `https://api.whatsapp.com/send?text=${enc}`;
+  return tryOpen(web);
+}
+
+async function copyToClipboard(text: string): Promise<void> {
+  if (!text) return;
+  try {
+    await Clipboard.setStringAsync(text);
+  } catch {
+    // ignore
+  }
+}
+
+async function shareAttachment(
+  uri: string,
+  mimeType?: string,
+): Promise<boolean> {
+  try {
+    if (Platform.OS === "web") return false;
+    const can = await Sharing.isAvailableAsync();
+    if (!can) return false;
+    await Sharing.shareAsync(uri, {
+      mimeType,
+      dialogTitle: "اختر واتساب لإرسال المرفق",
+      UTI: mimeType?.startsWith("image/") ? "public.image" : "public.audio",
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Resolve the list of WhatsApp/SMS recipients for execution.
+ * Falls back to the legacy single recipient when no array provided.
+ */
+export function getRecipients(item: ScheduleItem): Recipient[] {
+  if (item.recipients && item.recipients.length > 0) return item.recipients;
+  if (item.recipient) {
+    return [{ phone: item.recipient, name: item.recipientName }];
+  }
+  return [];
+}
+
+/**
+ * Send to a single WhatsApp recipient (used for queue UI).
+ */
+export async function sendWhatsappToOne(
+  recipient: Recipient,
+  message: string,
+  attachmentUri?: string,
+  attachmentMime?: string,
+): Promise<void> {
+  if (attachmentUri) {
+    await copyToClipboard(message);
+    const shared = await shareAttachment(attachmentUri, attachmentMime);
+    if (!shared) {
+      await openWhatsappContact(recipient.phone, message);
+    }
+    return;
+  }
+  await openWhatsappContact(recipient.phone, message);
+}
+
+/**
+ * Send via SMS to a single recipient.
+ */
+export async function sendSmsToOne(
+  recipient: Recipient,
+  message: string,
+): Promise<void> {
+  const phone = cleanPhone(recipient.phone);
+  const sep = Platform.OS === "ios" ? "&" : "?";
+  const body = encodeURIComponent(message);
+  await tryOpen(`sms:${phone}${sep}body=${body}`);
+}
+
+/**
+ * Open a WhatsApp group via invite link, copying message to clipboard.
+ */
+export async function openWhatsappGroup(
+  groupLink: string,
+  message: string,
+  attachmentUri?: string,
+  attachmentMime?: string,
+): Promise<boolean> {
+  await copyToClipboard(message);
+  if (attachmentUri) {
+    await shareAttachment(attachmentUri, attachmentMime);
+    return true;
+  }
+  const link = groupLink.trim();
+  if (!link) return false;
+  const ok = await tryOpen(link);
+  return ok;
+}
+
+/**
+ * Single-shot execute (used for non-multi types: call, email, reminder,
+ * single whatsapp/sms, and group).
+ */
 export async function executeAction(item: ScheduleItem): Promise<void> {
   switch (item.type) {
     case "whatsapp": {
-      const phone = cleanPhone(item.recipient).replace(/^\+/, "");
-      const text = encodeURIComponent(item.message ?? "");
-      const url = `whatsapp://send?phone=${phone}&text=${text}`;
-      const ok = await tryOpen(url);
-      if (!ok) {
-        const web = `https://wa.me/${phone}?text=${text}`;
-        await tryOpen(web);
+      const message = item.message ?? "";
+      if (item.whatsappTarget === "group" && item.groupLink) {
+        const ok = await openWhatsappGroup(
+          item.groupLink,
+          message,
+          item.attachment?.uri,
+          item.attachment?.mimeType,
+        );
+        if (!ok) {
+          Alert.alert(
+            "تعذر فتح الجروب",
+            "تأكد من رابط الدعوة الخاص بالجروب.",
+          );
+        }
+        return;
       }
+      const list = getRecipients(item);
+      if (list.length === 0) return;
+      await sendWhatsappToOne(
+        list[0],
+        message,
+        item.attachment?.uri,
+        item.attachment?.mimeType,
+      );
       return;
     }
     case "sms": {
-      const phone = cleanPhone(item.recipient);
-      const sep = Platform.OS === "ios" ? "&" : "?";
-      const body = encodeURIComponent(item.message ?? "");
-      const url = `sms:${phone}${sep}body=${body}`;
-      await tryOpen(url);
+      const list = getRecipients(item);
+      if (list.length === 0) return;
+      await sendSmsToOne(list[0], item.message ?? "");
       return;
     }
     case "call": {
@@ -60,4 +185,10 @@ export async function executeAction(item: ScheduleItem): Promise<void> {
       return;
     }
   }
+}
+
+export function isMultiSendType(item: ScheduleItem): boolean {
+  if (item.type !== "whatsapp" && item.type !== "sms") return false;
+  if (item.whatsappTarget === "group") return false;
+  return getRecipients(item).length > 1;
 }

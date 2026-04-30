@@ -77,10 +77,10 @@ export function formatRelative(date: Date): string {
   return formatFullDate(date);
 }
 
-export function groupByDay(
-  items: { scheduledAt: string }[],
-): Map<string, typeof items> {
-  const map = new Map<string, typeof items>();
+export function groupByDay<T extends { scheduledAt: string }>(
+  items: T[],
+): Map<string, T[]> {
+  const map = new Map<string, T[]>();
   const sorted = [...items].sort(
     (a, b) =>
       new Date(a.scheduledAt).getTime() - new Date(b.scheduledAt).getTime(),

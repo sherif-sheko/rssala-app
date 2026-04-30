@@ -35,7 +35,27 @@
       [
         "expo-notifications",
         {
-          "color": "#5B4FE9"
+          "color": "#5B4FE9",
+          "sounds": [
+            "./assets/sounds/chime.wav",
+            "./assets/sounds/bell.wav",
+            "./assets/sounds/gentle.wav",
+            "./assets/sounds/alarm.wav",
+            "./assets/sounds/classic.wav"
+          ]
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "يحتاج التطبيق للوصول إلى الصور لإرفاقها مع الرسائل.",
+          "cameraPermission": "يحتاج التطبيق للوصول إلى الكاميرا لالتقاط صور للرسائل."
+        }
+      ],
+      [
+        "expo-av",
+        {
+          "microphonePermission": "يحتاج التطبيق للوصول إلى الميكروفون لتسجيل الرسائل الصوتية."
         }
       ]
     ],

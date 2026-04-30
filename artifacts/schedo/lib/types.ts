@@ -9,6 +9,32 @@ export type RepeatMode = "none" | "daily" | "weekly" | "monthly";
 
 export type ScheduleStatus = "pending" | "done" | "skipped";
 
+export type WhatsappTarget = "contact" | "group" | "multi";
+
+export type AttachmentKind = "image" | "audio";
+
+export interface Attachment {
+  uri: string;
+  kind: AttachmentKind;
+  mimeType?: string;
+  durationMs?: number;
+}
+
+export interface Recipient {
+  phone: string;
+  name?: string;
+}
+
+export const MAX_RECIPIENTS = 5;
+
+export type ReminderSound =
+  | "default"
+  | "chime"
+  | "bell"
+  | "gentle"
+  | "alarm"
+  | "classic";
+
 export interface ScheduleItem {
   id: string;
   type: ScheduleType;
@@ -22,6 +48,15 @@ export interface ScheduleItem {
   status: ScheduleStatus;
   createdAt: string;
   notificationId?: string;
+
+  // WhatsApp & SMS extras
+  whatsappTarget?: WhatsappTarget;
+  recipients?: Recipient[];
+  groupLink?: string;
+  attachment?: Attachment;
+
+  // Reminder extras
+  sound?: ReminderSound;
 }
 
 export const TYPE_LABELS_AR: Record<ScheduleType, string> = {
@@ -37,4 +72,27 @@ export const REPEAT_LABELS_AR: Record<RepeatMode, string> = {
   daily: "يوميًا",
   weekly: "أسبوعيًا",
   monthly: "شهريًا",
+};
+
+export const WHATSAPP_TARGET_LABELS_AR: Record<WhatsappTarget, string> = {
+  contact: "جهة واحدة",
+  multi: "عدة جهات",
+  group: "جروب",
+};
+
+export const SOUND_LABELS_AR: Record<ReminderSound, string> = {
+  default: "افتراضي النظام",
+  chime: "رنّة لطيفة",
+  bell: "جرس",
+  gentle: "هادئ",
+  alarm: "منبه",
+  classic: "كلاسيكي",
+};
+
+export const SOUND_FILES: Record<Exclude<ReminderSound, "default">, string> = {
+  chime: "chime.wav",
+  bell: "bell.wav",
+  gentle: "gentle.wav",
+  alarm: "alarm.wav",
+  classic: "classic.wav",
 };

@@ -11,11 +11,15 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { AttachmentField } from "@/components/AttachmentField";
 import { DateTimeRow } from "@/components/DateTimeRow";
 import { InputRow } from "@/components/InputRow";
 import { PrimaryButton } from "@/components/PrimaryButton";
+import { RecipientsField } from "@/components/RecipientsField";
 import { RepeatPicker } from "@/components/RepeatPicker";
+import { SoundPicker } from "@/components/SoundPicker";
 import { TypePicker } from "@/components/TypePicker";
+import { WhatsappTargetPicker } from "@/components/WhatsappTargetPicker";
 import { useColors } from "@/hooks/useColors";
 import {
   SaveScheduleInput,
@@ -23,10 +27,14 @@ import {
   useSaveSchedule,
 } from "@/hooks/useSchedules";
 import {
+  Attachment,
+  Recipient,
+  ReminderSound,
   RepeatMode,
   ScheduleItem,
   ScheduleType,
   TYPE_LABELS_AR,
+  WhatsappTarget,
 } from "@/lib/types";
 
 interface Props {
@@ -41,6 +49,20 @@ function defaultDate(): Date {
   return d;
 }
 
+function initialRecipients(initial?: ScheduleItem): Recipient[] {
+  if (initial?.recipients && initial.recipients.length > 0) {
+    return initial.recipients;
+  }
+  if (
+    initial &&
+    (initial.type === "whatsapp" || initial.type === "sms") &&
+    initial.recipient
+  ) {
+    return [{ phone: initial.recipient, name: initial.recipientName }];
+  }
+  return [];
+}
+
 export function ScheduleForm({ initial, onClose }: Props) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
@@ -53,12 +75,25 @@ export function ScheduleForm({ initial, onClose }: Props) {
   const [recipientName, setRecipientName] = useState(
     initial?.recipientName ?? "",
   );
+  const [recipients, setRecipients] = useState<Recipient[]>(
+    initialRecipients(initial),
+  );
+  const [whatsappTarget, setWhatsappTarget] = useState<WhatsappTarget>(
+    initial?.whatsappTarget ?? "contact",
+  );
+  const [groupLink, setGroupLink] = useState(initial?.groupLink ?? "");
+  const [attachment, setAttachment] = useState<Attachment | undefined>(
+    initial?.attachment,
+  );
   const [message, setMessage] = useState(initial?.message ?? "");
   const [subject, setSubject] = useState(initial?.subject ?? "");
   const [date, setDate] = useState<Date>(
     initial ? new Date(initial.scheduledAt) : defaultDate(),
   );
   const [repeat, setRepeat] = useState<RepeatMode>(initial?.repeat ?? "none");
+  const [sound, setSound] = useState<ReminderSound>(
+    initial?.sound ?? "default",
+  );
 
   const recipientLabel = useMemo(() => {
     if (type === "email") return "عنوان البريد";
@@ -72,17 +107,35 @@ export function ScheduleForm({ initial, onClose }: Props) {
     return "+20xxxxxxxxxx";
   }, [type]);
 
-  const showRecipientName = type !== "reminder";
   const showSubject = type === "email";
   const showMessage = type !== "call";
-  const showRecipient = type !== "reminder";
+
+  // For call/email we keep a simple single recipient field.
+  const useSingleRecipient = type === "call" || type === "email";
+
+  // For whatsapp, the picker chooses contact|multi|group.
+  const showWhatsappTargetPicker = type === "whatsapp";
+  const showGroupLink = type === "whatsapp" && whatsappTarget === "group";
+  const showRecipientsList =
+    (type === "whatsapp" && whatsappTarget !== "group") || type === "sms";
+  const showAttachment = type === "whatsapp";
+  const showSoundPicker = type === "reminder";
 
   const canSave = useMemo(() => {
     if (!title.trim()) return false;
     if (type === "reminder") return true;
-    if (!recipient.trim()) return false;
-    return true;
-  }, [title, recipient, type]);
+    if (useSingleRecipient) return recipient.trim().length > 0;
+    if (showGroupLink) return groupLink.trim().length > 4;
+    return recipients.length > 0;
+  }, [
+    title,
+    recipient,
+    type,
+    useSingleRecipient,
+    showGroupLink,
+    groupLink,
+    recipients.length,
+  ]);
 
   const handleSave = () => {
     if (!canSave) return;
@@ -90,14 +143,39 @@ export function ScheduleForm({ initial, onClose }: Props) {
       Alert.alert("الوقت غير صحيح", "اختر وقتًا في المستقبل.");
       return;
     }
+
+    let finalRecipient = "";
+    let finalRecipientName: string | undefined;
+    let finalRecipients: Recipient[] | undefined;
+    let finalGroupLink: string | undefined;
+
+    if (type === "reminder") {
+      finalRecipient = title.trim();
+    } else if (useSingleRecipient) {
+      finalRecipient = recipient.trim();
+      finalRecipientName = recipientName.trim() || undefined;
+    } else if (showGroupLink) {
+      finalGroupLink = groupLink.trim();
+      finalRecipient = "جروب واتساب";
+    } else {
+      finalRecipients = recipients;
+      finalRecipient = recipients[0]?.phone ?? "";
+      finalRecipientName = recipients[0]?.name;
+    }
+
     const input: SaveScheduleInput = {
       id: initial?.id,
       type,
       title: title.trim(),
-      recipient: type === "reminder" ? title.trim() : recipient.trim(),
-      recipientName: recipientName.trim() || undefined,
+      recipient: finalRecipient,
+      recipientName: finalRecipientName,
+      recipients: finalRecipients,
+      whatsappTarget: type === "whatsapp" ? whatsappTarget : undefined,
+      groupLink: finalGroupLink,
+      attachment: type === "whatsapp" ? attachment : undefined,
       message: message.trim() || undefined,
       subject: subject.trim() || undefined,
+      sound: type === "reminder" ? sound : undefined,
       scheduledAt: date.toISOString(),
       repeat,
     };
@@ -119,7 +197,6 @@ export function ScheduleForm({ initial, onClose }: Props) {
     ]);
   };
 
-  const webTopInset = Platform.OS === "web" ? 0 : 0;
   const webBottomInset = Platform.OS === "web" ? 34 : 0;
 
   return (
@@ -129,7 +206,7 @@ export function ScheduleForm({ initial, onClose }: Props) {
           styles.topBar,
           {
             borderBottomColor: colors.border,
-            paddingTop: webTopInset + 8,
+            paddingTop: 8,
           },
         ]}
       >
@@ -138,7 +215,11 @@ export function ScheduleForm({ initial, onClose }: Props) {
           hitSlop={12}
           style={({ pressed }) => [
             styles.iconBtn,
-            { backgroundColor: colors.card, borderColor: colors.border, opacity: pressed ? 0.6 : 1 },
+            {
+              backgroundColor: colors.card,
+              borderColor: colors.border,
+              opacity: pressed ? 0.6 : 1,
+            },
           ]}
         >
           <Feather name="x" size={20} color={colors.foreground} />
@@ -157,65 +238,93 @@ export function ScheduleForm({ initial, onClose }: Props) {
         }}
         keyboardShouldPersistTaps="handled"
       >
-        <View style={styles.sectionGap}>
-          <Text style={[styles.sectionLabel, { color: colors.mutedForeground }]}>
-            النوع
-          </Text>
+        <Section label="النوع">
           <TypePicker value={type} onChange={setType} />
-        </View>
+        </Section>
 
-        <View style={styles.sectionGap}>
+        <Section>
           <InputRow
             label="عنوان الجدولة"
             value={title}
             onChangeText={setTitle}
             placeholder={`مثال: تهنئة ${TYPE_LABELS_AR[type]}`}
           />
-        </View>
+        </Section>
 
-        {showRecipient ? (
-          <View style={styles.sectionGap}>
-            <InputRow
-              label={recipientLabel}
-              value={recipient}
-              onChangeText={setRecipient}
-              placeholder={recipientPlaceholder}
-              keyboardType={
-                type === "email"
-                  ? "email-address"
-                  : Platform.OS === "ios"
-                    ? "phone-pad"
-                    : "default"
-              }
-              textAlign="left"
+        {showWhatsappTargetPicker ? (
+          <Section label="إرسال إلى">
+            <WhatsappTargetPicker
+              value={whatsappTarget}
+              onChange={setWhatsappTarget}
             />
-          </View>
+          </Section>
         ) : null}
 
-        {showRecipientName ? (
-          <View style={styles.sectionGap}>
+        {useSingleRecipient ? (
+          <>
+            <Section>
+              <InputRow
+                label={recipientLabel}
+                value={recipient}
+                onChangeText={setRecipient}
+                placeholder={recipientPlaceholder}
+                keyboardType={
+                  type === "email"
+                    ? "email-address"
+                    : Platform.OS === "ios"
+                      ? "phone-pad"
+                      : "default"
+                }
+                textAlign="left"
+              />
+            </Section>
+            <Section>
+              <InputRow
+                label="اسم المستلم (اختياري)"
+                value={recipientName}
+                onChangeText={setRecipientName}
+                placeholder="مثلًا: أحمد"
+              />
+            </Section>
+          </>
+        ) : null}
+
+        {showGroupLink ? (
+          <Section>
             <InputRow
-              label="اسم المستلم (اختياري)"
-              value={recipientName}
-              onChangeText={setRecipientName}
-              placeholder="مثلًا: أحمد"
+              label="رابط دعوة الجروب"
+              value={groupLink}
+              onChangeText={setGroupLink}
+              placeholder="https://chat.whatsapp.com/..."
+              keyboardType="url"
+              textAlign="left"
             />
-          </View>
+            <Text style={[styles.fieldHint, { color: colors.mutedForeground }]}>
+              من واتساب، افتح الجروب → معلومات الجروب → دعوة عبر الرابط، وانسخه
+              هنا. سيتم نسخ الرسالة تلقائيًا بانتظار اللصق.
+            </Text>
+          </Section>
+        ) : null}
+
+        {showRecipientsList ? (
+          <Section>
+            <RecipientsField value={recipients} onChange={setRecipients} />
+          </Section>
         ) : null}
 
         {showSubject ? (
-          <View style={styles.sectionGap}>
+          <Section>
             <InputRow
               label="الموضوع"
               value={subject}
               onChangeText={setSubject}
               placeholder="موضوع البريد"
             />
-          </View>
+          </Section>
         ) : null}
 
         {showMessage ? (
-          <View style={styles.sectionGap}>
+          <Section>
             <InputRow
               label={type === "reminder" ? "الملاحظة" : "نص الرسالة"}
               value={message}
@@ -227,22 +336,28 @@ export function ScheduleForm({ initial, onClose }: Props) {
               }
               multiline
             />
-          </View>
+          </Section>
         ) : null}
 
-        <View style={styles.sectionGap}>
-          <Text style={[styles.sectionLabel, { color: colors.mutedForeground }]}>
-            متى؟
-          </Text>
-          <DateTimeRow value={date} onChange={setDate} />
-        </View>
+        {showAttachment ? (
+          <Section>
+            <AttachmentField value={attachment} onChange={setAttachment} />
+          </Section>
+        ) : null}
 
-        <View style={styles.sectionGap}>
-          <Text style={[styles.sectionLabel, { color: colors.mutedForeground }]}>
-            التكرار
-          </Text>
+        {showSoundPicker ? (
+          <Section label="نغمة التذكير">
+            <SoundPicker value={sound} onChange={setSound} />
+          </Section>
+        ) : null}
+
+        <Section label="متى؟">
+          <DateTimeRow value={date} onChange={setDate} />
+        </Section>
+
+        <Section label="التكرار">
           <RepeatPicker value={repeat} onChange={setRepeat} />
-        </View>
+        </Section>
 
         <PrimaryButton
           label={initial ? "حفظ التعديلات" : "جدولة"}
@@ -262,6 +377,26 @@ export function ScheduleForm({ initial, onClose }: Props) {
           />
         ) : null}
       </ScrollView>
+    </View>
+  );
+}
+
+function Section({
+  label,
+  children,
+}: {
+  label?: string;
+  children: React.ReactNode;
+}) {
+  const colors = useColors();
+  return (
+    <View style={styles.sectionGap}>
+      {label ? (
+        <Text style={[styles.sectionLabel, { color: colors.mutedForeground }]}>
+          {label}
+        </Text>
+      ) : null}
+      {children}
     </View>
   );
 }
@@ -301,5 +436,13 @@ const styles = StyleSheet.create({
     textAlign: "right",
     writingDirection: "rtl",
     paddingHorizontal: 4,
+  },
+  fieldHint: {
+    fontFamily: "Cairo_500Medium",
+    fontSize: 11,
+    textAlign: "right",
+    writingDirection: "rtl",
+    paddingHorizontal: 4,
+    lineHeight: 18,
   },
 });
