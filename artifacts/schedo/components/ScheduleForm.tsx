@@ -17,6 +17,7 @@ import { InputRow } from "@/components/InputRow";
 import { PrimaryButton } from "@/components/PrimaryButton";
 import { RecipientsField } from "@/components/RecipientsField";
 import { RepeatPicker } from "@/components/RepeatPicker";
+import { SingleRecipientField } from "@/components/SingleRecipientField";
 import { SoundPicker } from "@/components/SoundPicker";
 import { TypePicker } from "@/components/TypePicker";
 import { WhatsappTargetPicker } from "@/components/WhatsappTargetPicker";
@@ -261,32 +262,17 @@ export function ScheduleForm({ initial, onClose }: Props) {
         ) : null}
 
         {useSingleRecipient ? (
-          <>
-            <Section>
-              <InputRow
-                label={recipientLabel}
-                value={recipient}
-                onChangeText={setRecipient}
-                placeholder={recipientPlaceholder}
-                keyboardType={
-                  type === "email"
-                    ? "email-address"
-                    : Platform.OS === "ios"
-                      ? "phone-pad"
-                      : "default"
-                }
-                textAlign="left"
-              />
-            </Section>
-            <Section>
-              <InputRow
-                label="اسم المستلم (اختياري)"
-                value={recipientName}
-                onChangeText={setRecipientName}
-                placeholder="مثلًا: أحمد"
-              />
-            </Section>
-          </>
+          <Section>
+            <SingleRecipientField
+              label={recipientLabel}
+              placeholder={recipientPlaceholder}
+              value={recipient}
+              name={recipientName}
+              onChangeValue={setRecipient}
+              onChangeName={setRecipientName}
+              isPhone={type !== "email"}
+            />
+          </Section>
         ) : null}
 
         {showGroupLink ? (

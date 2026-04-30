@@ -1,11 +1,12 @@
 import { Feather } from "@expo/vector-icons";
+import * as Contacts from "expo-contacts";
 import React, { useState } from "react";
 import {
+  Alert,
   Platform,
   Pressable,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from "react-native";
 
@@ -19,19 +20,52 @@ interface Props {
 
 export function RecipientsField({ value, onChange }: Props) {
   const colors = useColors();
-  const [phone, setPhone] = useState("");
-  const [name, setName] = useState("");
+  const [busy, setBusy] = useState(false);
 
-  const canAdd = value.length < MAX_RECIPIENTS && phone.trim().length >= 4;
+  const isFull = value.length >= MAX_RECIPIENTS;
 
-  const handleAdd = () => {
-    if (!canAdd) return;
-    onChange([
-      ...value,
-      { phone: phone.trim(), name: name.trim() || undefined },
-    ]);
-    setPhone("");
-    setName("");
+  const pickContact = async () => {
+    if (Platform.OS === "web") {
+      Alert.alert("غير متاح", "اختيار جهات الاتصال يعمل على الموبايل فقط.");
+      return;
+    }
+    if (isFull) {
+      Alert.alert(
+        "الحد الأقصى",
+        `لا يمكن إضافة أكثر من ${MAX_RECIPIENTS} جهات اتصال.`,
+      );
+      return;
+    }
+    setBusy(true);
+    try {
+      const { status } = await Contacts.requestPermissionsAsync();
+      if (status !== Contacts.PermissionStatus.GRANTED) {
+        Alert.alert("الصلاحيات", "يجب السماح بالوصول إلى جهات الاتصال.");
+        return;
+      }
+      const contact = await Contacts.presentContactPickerAsync();
+      if (!contact) return;
+      const phoneEntry = contact.phoneNumbers?.[0];
+      if (!phoneEntry?.number) {
+        Alert.alert("لا يوجد رقم", "هذه الجهة لا تحتوي على رقم هاتف.");
+        return;
+      }
+      const phone = phoneEntry.number.replace(/\s+/g, "");
+      const name =
+        contact.name ??
+        [contact.firstName, contact.lastName].filter(Boolean).join(" ") ??
+        undefined;
+      const alreadyAdded = value.some((r) => r.phone === phone);
+      if (alreadyAdded) {
+        Alert.alert("مضاف مسبقًا", "هذه الجهة موجودة بالفعل في القائمة.");
+        return;
+      }
+      onChange([...value, { phone, name: name || undefined }]);
+    } catch {
+      Alert.alert("خطأ", "تعذر فتح قائمة جهات الاتصال.");
+    } finally {
+      setBusy(false);
+    }
   };
 
   const handleRemove = (idx: number) => {
@@ -49,8 +83,7 @@ export function RecipientsField({ value, onChange }: Props) {
         </Text>
       </View>
       <Text style={[styles.hint, { color: colors.mutedForeground }]}>
-        أضف حتى {MAX_RECIPIENTS} جهات اتصال. سيتم فتح واتساب لكل واحدة على
-        التوالي.
+        اختر حتى {MAX_RECIPIENTS} جهات اتصال من هاتفك. سيفتح واتساب شيت المشاركة لترسل للكل معًا.
       </Text>
 
       {value.map((r, i) => (
@@ -64,10 +97,7 @@ export function RecipientsField({ value, onChange }: Props) {
           <Pressable
             onPress={() => handleRemove(i)}
             hitSlop={8}
-            style={[
-              styles.removeBtn,
-              { backgroundColor: colors.muted },
-            ]}
+            style={[styles.removeBtn, { backgroundColor: colors.muted }]}
           >
             <Feather name="x" size={14} color={colors.mutedForeground} />
           </Pressable>
@@ -88,10 +118,7 @@ export function RecipientsField({ value, onChange }: Props) {
             </Text>
           </View>
           <View
-            style={[
-              styles.indexPill,
-              { backgroundColor: colors.muted },
-            ]}
+            style={[styles.indexPill, { backgroundColor: colors.muted }]}
           >
             <Text style={[styles.indexText, { color: colors.foreground }]}>
               {i + 1}
@@ -100,63 +127,40 @@ export function RecipientsField({ value, onChange }: Props) {
         </View>
       ))}
 
-      {value.length < MAX_RECIPIENTS ? (
-        <View
-          style={[
-            styles.addBox,
-            { backgroundColor: colors.card, borderColor: colors.border },
+      {!isFull ? (
+        <Pressable
+          onPress={pickContact}
+          disabled={busy}
+          style={({ pressed }) => [
+            styles.pickBtn,
+            {
+              backgroundColor: colors.card,
+              borderColor: colors.primary,
+              opacity: pressed || busy ? 0.7 : 1,
+            },
           ]}
         >
-          <TextInput
-            value={name}
-            onChangeText={setName}
-            placeholder="اسم (اختياري)"
-            placeholderTextColor={colors.mutedForeground}
-            style={[
-              styles.input,
-              { color: colors.foreground, borderColor: colors.border },
-            ]}
+          <Feather
+            name={busy ? "loader" : "user-plus"}
+            size={20}
+            color={colors.primary}
           />
-          <View style={styles.phoneRow}>
-            <Pressable
-              onPress={handleAdd}
-              disabled={!canAdd}
-              style={({ pressed }) => [
-                styles.addBtn,
-                {
-                  backgroundColor: canAdd ? colors.primary : colors.muted,
-                  opacity: pressed ? 0.7 : 1,
-                },
-              ]}
-            >
-              <Feather
-                name="plus"
-                size={20}
-                color={canAdd ? colors.primaryForeground : colors.mutedForeground}
-              />
-            </Pressable>
-            <TextInput
-              value={phone}
-              onChangeText={setPhone}
-              placeholder="+20xxxxxxxxxx"
-              placeholderTextColor={colors.mutedForeground}
-              keyboardType={Platform.OS === "ios" ? "phone-pad" : "default"}
-              style={[
-                styles.input,
-                styles.phoneInput,
-                { color: colors.foreground, borderColor: colors.border },
-              ]}
-              onSubmitEditing={handleAdd}
-              returnKeyType="done"
-            />
-          </View>
-        </View>
+          <Text style={[styles.pickLabel, { color: colors.primary }]}>
+            {busy ? "جاري الفتح..." : "اختر جهة اتصال"}
+          </Text>
+        </Pressable>
       ) : (
-        <Text
-          style={[styles.maxHint, { color: colors.mutedForeground }]}
+        <View
+          style={[
+            styles.maxHintBox,
+            { backgroundColor: colors.muted, borderColor: colors.border },
+          ]}
         >
-          وصلت للحد الأقصى ({MAX_RECIPIENTS}). امسح واحدة لإضافة غيرها.
-        </Text>
+          <Feather name="check-circle" size={16} color={colors.primary} />
+          <Text style={[styles.maxHint, { color: colors.mutedForeground }]}>
+            تم اختيار الحد الأقصى ({MAX_RECIPIENTS} جهات)
+          </Text>
+        </View>
       )}
     </View>
   );
@@ -168,8 +172,8 @@ const styles = StyleSheet.create({
   },
   headerRow: {
     flexDirection: "row-reverse",
-    justifyContent: "space-between",
     alignItems: "center",
+    justifyContent: "space-between",
     paddingHorizontal: 4,
   },
   label: {
@@ -179,7 +183,7 @@ const styles = StyleSheet.create({
     writingDirection: "rtl",
   },
   counter: {
-    fontFamily: "Cairo_600SemiBold",
+    fontFamily: "Cairo_700Bold",
     fontSize: 12,
   },
   hint: {
@@ -189,13 +193,6 @@ const styles = StyleSheet.create({
     writingDirection: "rtl",
     paddingHorizontal: 4,
     lineHeight: 18,
-  },
-  maxHint: {
-    fontFamily: "Cairo_500Medium",
-    fontSize: 12,
-    textAlign: "center",
-    writingDirection: "rtl",
-    paddingVertical: 8,
   },
   chip: {
     flexDirection: "row-reverse",
@@ -235,36 +232,33 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  addBox: {
-    borderRadius: 14,
-    borderWidth: 1,
-    padding: 10,
-    gap: 8,
-  },
-  phoneRow: {
+  pickBtn: {
     flexDirection: "row-reverse",
     alignItems: "center",
+    justifyContent: "center",
     gap: 8,
+    paddingVertical: 14,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderStyle: "dashed",
   },
-  input: {
-    fontFamily: "Cairo_500Medium",
+  pickLabel: {
+    fontFamily: "Cairo_700Bold",
     fontSize: 14,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: 10,
-    borderWidth: StyleSheet.hairlineWidth,
-    textAlign: "right",
     writingDirection: "rtl",
   },
-  phoneInput: {
-    flex: 1,
-    textAlign: "left",
-  },
-  addBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+  maxHintBox: {
+    flexDirection: "row-reverse",
     alignItems: "center",
     justifyContent: "center",
+    gap: 8,
+    paddingVertical: 12,
+    borderRadius: 14,
+    borderWidth: 1,
+  },
+  maxHint: {
+    fontFamily: "Cairo_500Medium",
+    fontSize: 12,
+    writingDirection: "rtl",
   },
 });
