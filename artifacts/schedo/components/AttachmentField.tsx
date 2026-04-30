@@ -54,10 +54,11 @@ export function AttachmentField({ value, onChange }: Props) {
       });
       if (res.canceled || !res.assets?.[0]) return;
       const a = res.assets[0];
+      const persisted = await persistImage(a.uri, a.mimeType);
       onChange({
-        uri: a.uri,
+        uri: persisted.uri,
         kind: "image",
-        mimeType: a.mimeType ?? "image/jpeg",
+        mimeType: persisted.mimeType,
       });
     } catch {
       Alert.alert("خطأ", "تعذر اختيار الصورة.");
@@ -81,10 +82,11 @@ export function AttachmentField({ value, onChange }: Props) {
       });
       if (res.canceled || !res.assets?.[0]) return;
       const a = res.assets[0];
+      const persisted = await persistImage(a.uri, a.mimeType);
       onChange({
-        uri: a.uri,
+        uri: persisted.uri,
         kind: "image",
-        mimeType: a.mimeType ?? "image/jpeg",
+        mimeType: persisted.mimeType,
       });
     } catch {
       Alert.alert("خطأ", "تعذر التقاط الصورة.");
@@ -184,8 +186,8 @@ export function AttachmentField({ value, onChange }: Props) {
         مرفق (اختياري)
       </Text>
       <Text style={[styles.hint, { color: colors.mutedForeground }]}>
-        أرفق صورة أو سجل رسالة صوتية. سيفتح التطبيق شيت المشاركة لإرسالها عبر
-        واتساب وقت الجدولة.
+        أرفق صورة أو سجل رسالة صوتية. يتم حفظها داخل التطبيق وتظل جاهزة حتى موعد
+        الإرسال — وقتها يفتح شيت المشاركة لإرسالها عبر واتساب.
       </Text>
 
       {value ? (
@@ -196,7 +198,18 @@ export function AttachmentField({ value, onChange }: Props) {
           ]}
         >
           {value.kind === "image" ? (
-            <Image source={{ uri: value.uri }} style={styles.previewImg} />
+            <View>
+              <Image source={{ uri: value.uri }} style={styles.previewImg} />
+              <View
+                style={[
+                  styles.savedBadge,
+                  { backgroundColor: "rgba(0,0,0,0.55)" },
+                ]}
+              >
+                <Feather name="check-circle" size={12} color="#fff" />
+                <Text style={styles.savedBadgeText}>محفوظة في التطبيق</Text>
+              </View>
+            </View>
           ) : (
             <View
               style={[
@@ -344,6 +357,32 @@ async function fileExists(uri: string): Promise<boolean> {
   }
 }
 
+async function persistImage(
+  srcUri: string,
+  mimeType?: string | null,
+): Promise<{ uri: string; mimeType: string }> {
+  const finalMime = mimeType ?? "image/jpeg";
+  const ext = mimeTypeToExt(finalMime);
+  const dest = `${FileSystem.documentDirectory}schedo-image-${Date.now()}.${ext}`;
+  try {
+    await FileSystem.copyAsync({ from: srcUri, to: dest });
+    if (await fileExists(dest)) {
+      return { uri: dest, mimeType: finalMime };
+    }
+  } catch {
+    // fall through to original
+  }
+  return { uri: srcUri, mimeType: finalMime };
+}
+
+function mimeTypeToExt(mime: string): string {
+  if (mime.includes("png")) return "png";
+  if (mime.includes("webp")) return "webp";
+  if (mime.includes("gif")) return "gif";
+  if (mime.includes("heic")) return "heic";
+  return "jpg";
+}
+
 function formatTime(sec: number): string {
   const m = Math.floor(sec / 60).toString().padStart(2, "0");
   const s = (sec % 60).toString().padStart(2, "0");
@@ -420,6 +459,23 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     alignItems: "center",
     justifyContent: "center",
+  },
+  savedBadge: {
+    position: "absolute",
+    bottom: 8,
+    right: 8,
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 10,
+  },
+  savedBadgeText: {
+    fontFamily: "Cairo_700Bold",
+    fontSize: 10,
+    color: "#fff",
+    writingDirection: "rtl",
   },
   recordingBox: {
     flexDirection: "row-reverse",
