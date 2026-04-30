@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Image,
+  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -27,7 +28,9 @@ import { formatFullDate, formatRelative, formatTime } from "@/lib/format";
 import { getItem } from "@/lib/storage";
 import {
   ScheduleItem,
+  ScheduleStatus,
   SOUND_LABELS_AR,
+  STATUS_LABELS_AR,
   TYPE_LABELS_AR,
   WHATSAPP_TARGET_LABELS_AR,
 } from "@/lib/types";
@@ -40,19 +43,18 @@ export default function EditScreen() {
   const [item, setItem] = useState<ScheduleItem | null | undefined>(undefined);
   const [editing, setEditing] = useState(false);
   const [sendQueueOpen, setSendQueueOpen] = useState(false);
+  const [confirmVisible, setConfirmVisible] = useState(false);
   const updateStatus = useUpdateStatus();
 
-  useEffect(() => {
-    let alive = true;
-    (async () => {
-      if (!id) return;
-      const found = await getItem(id);
-      if (alive) setItem(found ?? null);
-    })();
-    return () => {
-      alive = false;
-    };
+  const loadItem = useCallback(async () => {
+    if (!id) return;
+    const found = await getItem(id);
+    setItem(found ?? null);
   }, [id]);
+
+  useEffect(() => {
+    loadItem();
+  }, [loadItem]);
 
   const handleSendNow = useCallback(async () => {
     if (!item) return;
@@ -61,8 +63,21 @@ export default function EditScreen() {
       return;
     }
     await executeAction(item);
-    updateStatus.mutate({ id: item.id, status: "done" });
-  }, [item, updateStatus]);
+    setConfirmVisible(true);
+  }, [item]);
+
+  const confirmStatus = (status: ScheduleStatus) => {
+    if (!item) return;
+    setConfirmVisible(false);
+    updateStatus.mutate(
+      { id: item.id, status },
+      {
+        onSuccess: (updated) => {
+          if (updated) setItem(updated);
+        },
+      },
+    );
+  };
 
   if (item === undefined) {
     return (
@@ -88,7 +103,15 @@ export default function EditScreen() {
   }
 
   if (editing) {
-    return <ScheduleForm initial={item} onClose={() => router.back()} />;
+    return (
+      <ScheduleForm
+        initial={item}
+        onClose={() => {
+          setEditing(false);
+          loadItem();
+        }}
+      />
+    );
   }
 
   if (sendQueueOpen) {
@@ -97,8 +120,8 @@ export default function EditScreen() {
         item={item}
         onClose={() => setSendQueueOpen(false)}
         onAllSent={() => {
-          updateStatus.mutate({ id: item.id, status: "done" });
           setSendQueueOpen(false);
+          setConfirmVisible(true);
         }}
       />
     );
@@ -110,6 +133,7 @@ export default function EditScreen() {
   const showRecipients =
     (item.type === "whatsapp" || item.type === "sms") &&
     item.whatsappTarget !== "group";
+  const hasSentBefore = item.status !== "pending";
 
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
@@ -148,13 +172,15 @@ export default function EditScreen() {
         contentContainerStyle={{
           padding: 22,
           paddingBottom: insets.bottom + 32,
-          gap: 22,
+          gap: 18,
         }}
       >
         <View style={styles.heroRow}>
           <TypeIcon type={item.type} size={64} />
-          <View style={{ flex: 1 }}>
-            <Text style={[styles.typeLabel, { color: colors.mutedForeground }]}>
+          <View style={{ flex: 1, gap: 4 }}>
+            <Text
+              style={[styles.typeLabel, { color: colors.mutedForeground }]}
+            >
               {TYPE_LABELS_AR[item.type]}
               {item.type === "whatsapp" && item.whatsappTarget
                 ? ` • ${WHATSAPP_TARGET_LABELS_AR[item.whatsappTarget]}`
@@ -163,6 +189,7 @@ export default function EditScreen() {
             <Text style={[styles.title, { color: colors.foreground }]}>
               {item.title}
             </Text>
+            <StatusChip status={item.status} />
           </View>
         </View>
 
@@ -208,11 +235,38 @@ export default function EditScreen() {
               { backgroundColor: colors.card, borderColor: colors.border },
             ]}
           >
-            <Text style={[detailStyles.label, { color: colors.mutedForeground }]}>
-              {recipients.length > 1
-                ? `المستلمون (${recipients.length})`
-                : "المستلم"}
-            </Text>
+            <View style={detailStyles.rowHeader}>
+              <Text
+                style={[
+                  detailStyles.label,
+                  { color: colors.mutedForeground },
+                ]}
+              >
+                {recipients.length > 1
+                  ? `المستلمون (${recipients.length})`
+                  : "المستلم"}
+              </Text>
+              <Pressable
+                onPress={() => setEditing(true)}
+                style={[
+                  detailStyles.changeBtn,
+                  {
+                    borderColor: colors.border,
+                    backgroundColor: colors.muted,
+                  },
+                ]}
+              >
+                <Feather name="edit-2" size={12} color={colors.primary} />
+                <Text
+                  style={[
+                    detailStyles.changeBtnText,
+                    { color: colors.primary },
+                  ]}
+                >
+                  تغيير
+                </Text>
+              </Pressable>
+            </View>
             <View style={{ gap: 6 }}>
               {recipients.map((r, i) => (
                 <View key={`${r.phone}-${i}`} style={detailStyles.recRow}>
@@ -247,7 +301,10 @@ export default function EditScreen() {
                     <Text
                       style={[
                         detailStyles.subValue,
-                        { color: colors.mutedForeground, textAlign: "left" },
+                        {
+                          color: colors.mutedForeground,
+                          textAlign: "left",
+                        },
                       ]}
                     >
                       {r.phone}
@@ -331,29 +388,247 @@ export default function EditScreen() {
           <DetailRow label="النغمة" value={SOUND_LABELS_AR[item.sound]} />
         ) : null}
 
-        <PrimaryButton
-          label={
-            item.type === "call"
-              ? "اتصل الآن"
-              : item.type === "reminder"
-                ? "تم"
-                : isMultiSendType(item)
-                  ? `إرسال للجميع (${recipients.length})`
-                  : "إرسال الآن"
-          }
-          icon={
-            item.type === "call"
-              ? "phone-call"
-              : item.type === "reminder"
-                ? "check"
-                : "send"
-          }
-          onPress={handleSendNow}
-        />
+        <View style={{ gap: 10 }}>
+          <PrimaryButton
+            label={
+              hasSentBefore
+                ? "إرسال مرة أخرى"
+                : item.type === "call"
+                  ? "اتصل الآن"
+                  : item.type === "reminder"
+                    ? "تم"
+                    : isMultiSendType(item)
+                      ? `إرسال للجميع (${recipients.length})`
+                      : "إرسال الآن"
+            }
+            icon={
+              item.type === "call"
+                ? "phone-call"
+                : item.type === "reminder"
+                  ? "check"
+                  : "send"
+            }
+            onPress={handleSendNow}
+          />
+          {hasSentBefore ? (
+            <PrimaryButton
+              label="تعديل الرسالة أو جهات الاتصال"
+              icon="edit-2"
+              variant="ghost"
+              onPress={() => setEditing(true)}
+            />
+          ) : null}
+        </View>
       </ScrollView>
+
+      <SendConfirmModal
+        visible={confirmVisible}
+        onConfirm={confirmStatus}
+        onDismiss={() => setConfirmVisible(false)}
+      />
     </View>
   );
 }
+
+function StatusChip({ status }: { status: ScheduleStatus }) {
+  const colors = useColors();
+  if (status === "pending") return null;
+  const cfgMap: Partial<
+    Record<
+      ScheduleStatus,
+      { bg: string; color: string; icon: keyof typeof Feather.glyphMap }
+    >
+  > = {
+    done: { bg: "#dcfce7", color: "#16a34a", icon: "check-circle" },
+    failed: {
+      bg: colors.destructive + "22",
+      color: colors.destructive,
+      icon: "x-circle",
+    },
+    skipped: {
+      bg: colors.muted,
+      color: colors.mutedForeground,
+      icon: "minus-circle",
+    },
+  };
+  const c = cfgMap[status];
+  if (!c) return null;
+  return (
+    <View style={[chipStyles.wrap, { backgroundColor: c.bg }]}>
+      <Feather name={c.icon} size={13} color={c.color} />
+      <Text style={[chipStyles.label, { color: c.color }]}>
+        {STATUS_LABELS_AR[status]}
+      </Text>
+    </View>
+  );
+}
+
+const chipStyles = StyleSheet.create({
+  wrap: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: 5,
+    alignSelf: "flex-end",
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  label: {
+    fontFamily: "Cairo_700Bold",
+    fontSize: 11,
+    writingDirection: "rtl",
+  },
+});
+
+function SendConfirmModal({
+  visible,
+  onConfirm,
+  onDismiss,
+}: {
+  visible: boolean;
+  onConfirm: (s: ScheduleStatus) => void;
+  onDismiss: () => void;
+}) {
+  const colors = useColors();
+  return (
+    <Modal
+      visible={visible}
+      transparent
+      animationType="fade"
+      onRequestClose={onDismiss}
+    >
+      <Pressable
+        style={[
+          modalStyles.overlay,
+          { backgroundColor: "rgba(0,0,0,0.5)" },
+        ]}
+        onPress={onDismiss}
+      >
+        <Pressable
+          style={[
+            modalStyles.sheet,
+            { backgroundColor: colors.background, borderColor: colors.border },
+          ]}
+          onPress={() => {}}
+        >
+          <Text style={[modalStyles.title, { color: colors.foreground }]}>
+            هل تم الإرسال بنجاح؟
+          </Text>
+          <Text style={[modalStyles.sub, { color: colors.mutedForeground }]}>
+            سيتم تحديث حالة الجدولة بناءً على اختيارك.
+          </Text>
+          <View style={modalStyles.btns}>
+            <Pressable
+              onPress={() => onConfirm("failed")}
+              style={({ pressed }) => [
+                modalStyles.btn,
+                {
+                  backgroundColor: pressed
+                    ? colors.destructive + "44"
+                    : colors.destructive + "22",
+                  borderColor: colors.destructive,
+                  flex: 1,
+                },
+              ]}
+            >
+              <Feather name="x-circle" size={18} color={colors.destructive} />
+              <Text
+                style={[modalStyles.btnText, { color: colors.destructive }]}
+              >
+                لا، لم يتم
+              </Text>
+            </Pressable>
+            <Pressable
+              onPress={() => onConfirm("done")}
+              style={({ pressed }) => [
+                modalStyles.btn,
+                {
+                  backgroundColor: pressed ? "#16a34a" : "#22c55e",
+                  borderColor: "#16a34a",
+                  flex: 1,
+                },
+              ]}
+            >
+              <Feather name="check-circle" size={18} color="#fff" />
+              <Text style={[modalStyles.btnText, { color: "#fff" }]}>
+                نعم، تم ✓
+              </Text>
+            </Pressable>
+          </View>
+          <Pressable onPress={onDismiss} style={modalStyles.later}>
+            <Text
+              style={[
+                modalStyles.laterText,
+                { color: colors.mutedForeground },
+              ]}
+            >
+              سأرسل لاحقًا
+            </Text>
+          </Pressable>
+        </Pressable>
+      </Pressable>
+    </Modal>
+  );
+}
+
+const modalStyles = StyleSheet.create({
+  overlay: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "flex-end",
+    paddingBottom: 24,
+    paddingHorizontal: 16,
+  },
+  sheet: {
+    width: "100%",
+    borderRadius: 24,
+    borderWidth: 1,
+    padding: 24,
+    gap: 12,
+    alignItems: "center",
+  },
+  title: {
+    fontFamily: "Cairo_700Bold",
+    fontSize: 18,
+    textAlign: "center",
+    writingDirection: "rtl",
+  },
+  sub: {
+    fontFamily: "Cairo_500Medium",
+    fontSize: 13,
+    textAlign: "center",
+    writingDirection: "rtl",
+    lineHeight: 22,
+  },
+  btns: {
+    flexDirection: "row-reverse",
+    gap: 10,
+    width: "100%",
+    marginTop: 8,
+  },
+  btn: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    paddingVertical: 14,
+    borderRadius: 14,
+    borderWidth: 1.5,
+  },
+  btnText: {
+    fontFamily: "Cairo_700Bold",
+    fontSize: 14,
+    writingDirection: "rtl",
+  },
+  later: {
+    paddingVertical: 8,
+  },
+  laterText: {
+    fontFamily: "Cairo_500Medium",
+    fontSize: 13,
+    writingDirection: "rtl",
+  },
+});
 
 function DetailRow({
   label,
@@ -397,6 +672,11 @@ const detailStyles = StyleSheet.create({
     borderRadius: 16,
     borderWidth: 1,
     gap: 8,
+  },
+  rowHeader: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    justifyContent: "space-between",
   },
   label: {
     fontFamily: "Cairo_600SemiBold",
@@ -448,6 +728,20 @@ const detailStyles = StyleSheet.create({
     textAlign: "right",
     writingDirection: "rtl",
   },
+  changeBtn: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  changeBtnText: {
+    fontFamily: "Cairo_700Bold",
+    fontSize: 11,
+    writingDirection: "rtl",
+  },
 });
 
 const styles = StyleSheet.create({
@@ -491,7 +785,7 @@ const styles = StyleSheet.create({
   },
   heroRow: {
     flexDirection: "row-reverse",
-    alignItems: "center",
+    alignItems: "flex-start",
     gap: 14,
   },
   typeLabel: {

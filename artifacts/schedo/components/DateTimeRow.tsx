@@ -18,34 +18,63 @@ export function DateTimeRow({ value, onChange }: Props) {
   const colors = useColors();
   const [iosMode, setIosMode] = useState<"date" | "time" | null>(null);
 
-  const openAndroid = (mode: "date" | "time") => {
-    if (Platform.OS !== "android") return;
-    DateTimePickerAndroid.open({
-      value,
-      mode,
-      is24Hour: false,
-      onChange: (_, selected) => {
-        if (selected) onChange(selected);
-      },
-    });
-  };
-
-  const openIOS = (mode: "date" | "time") => {
-    if (Platform.OS !== "ios") return;
-    setIosMode(mode);
-  };
-
-  const openWeb = (mode: "date" | "time") => {
-    setIosMode(mode);
-  };
-
-  const handlePress = (mode: "date" | "time") => {
+  const haptic = () => {
     if (Platform.OS !== "web") {
       Haptics.selectionAsync().catch(() => {});
     }
-    if (Platform.OS === "android") openAndroid(mode);
-    else if (Platform.OS === "ios") openIOS(mode);
-    else openWeb(mode);
+  };
+
+  const openAndroid = (mode: "date" | "time") => {
+    if (Platform.OS !== "android") return;
+    if (mode === "date") {
+      DateTimePickerAndroid.open({
+        value,
+        mode: "date",
+        is24Hour: false,
+        onChange: (event, selectedDate) => {
+          if (event.type !== "set" || !selectedDate) return;
+          const merged = mergeDatetime(selectedDate, value, "date");
+          onChange(merged);
+          DateTimePickerAndroid.open({
+            value: merged,
+            mode: "time",
+            is24Hour: false,
+            onChange: (timeEvent, selectedTime) => {
+              if (timeEvent.type !== "set" || !selectedTime) return;
+              onChange(mergeDatetime(merged, selectedTime, "time"));
+            },
+          });
+        },
+      });
+    } else {
+      DateTimePickerAndroid.open({
+        value,
+        mode: "time",
+        is24Hour: false,
+        onChange: (event, selectedTime) => {
+          if (event.type !== "set" || !selectedTime) return;
+          onChange(mergeDatetime(value, selectedTime, "time"));
+        },
+      });
+    }
+  };
+
+  const handlePress = (mode: "date" | "time") => {
+    haptic();
+    if (Platform.OS === "android") {
+      openAndroid(mode);
+    } else {
+      setIosMode(mode);
+    }
+  };
+
+  const handleInlineChange = (_: unknown, selected?: Date) => {
+    if (selected && iosMode) {
+      onChange(iosMode === "date"
+        ? mergeDatetime(selected, value, "date")
+        : mergeDatetime(value, selected, "time"),
+      );
+    }
   };
 
   return (
@@ -53,25 +82,59 @@ export function DateTimeRow({ value, onChange }: Props) {
       <View style={styles.row}>
         <Pressable
           onPress={() => handlePress("date")}
-          style={[
+          style={({ pressed }) => [
             styles.pill,
-            { backgroundColor: colors.card, borderColor: colors.border },
+            {
+              backgroundColor: iosMode === "date" ? colors.primary : colors.card,
+              borderColor: iosMode === "date" ? colors.primary : colors.border,
+              opacity: pressed ? 0.8 : 1,
+            },
           ]}
         >
-          <Feather name="calendar" size={16} color={colors.primary} />
-          <Text style={[styles.pillText, { color: colors.foreground }]}>
+          <Feather
+            name="calendar"
+            size={16}
+            color={iosMode === "date" ? colors.primaryForeground : colors.primary}
+          />
+          <Text
+            style={[
+              styles.pillText,
+              {
+                color: iosMode === "date"
+                  ? colors.primaryForeground
+                  : colors.foreground,
+              },
+            ]}
+          >
             {formatFullDate(value)}
           </Text>
         </Pressable>
         <Pressable
           onPress={() => handlePress("time")}
-          style={[
+          style={({ pressed }) => [
             styles.pill,
-            { backgroundColor: colors.card, borderColor: colors.border },
+            {
+              backgroundColor: iosMode === "time" ? colors.primary : colors.card,
+              borderColor: iosMode === "time" ? colors.primary : colors.border,
+              opacity: pressed ? 0.8 : 1,
+            },
           ]}
         >
-          <Feather name="clock" size={16} color={colors.primary} />
-          <Text style={[styles.pillText, { color: colors.foreground }]}>
+          <Feather
+            name="clock"
+            size={16}
+            color={iosMode === "time" ? colors.primaryForeground : colors.primary}
+          />
+          <Text
+            style={[
+              styles.pillText,
+              {
+                color: iosMode === "time"
+                  ? colors.primaryForeground
+                  : colors.foreground,
+              },
+            ]}
+          >
             {formatTime(value)}
           </Text>
         </Pressable>
@@ -80,7 +143,7 @@ export function DateTimeRow({ value, onChange }: Props) {
       {Platform.OS === "ios" && iosMode ? (
         <View
           style={[
-            styles.iosPicker,
+            styles.pickerBox,
             { backgroundColor: colors.card, borderColor: colors.border },
           ]}
         >
@@ -88,9 +151,7 @@ export function DateTimeRow({ value, onChange }: Props) {
             value={value}
             mode={iosMode}
             display="spinner"
-            onChange={(_, selected) => {
-              if (selected) onChange(selected);
-            }}
+            onChange={handleInlineChange}
             locale="ar"
             themeVariant="light"
           />
@@ -108,7 +169,7 @@ export function DateTimeRow({ value, onChange }: Props) {
       {Platform.OS === "web" && iosMode ? (
         <View
           style={[
-            styles.iosPicker,
+            styles.pickerBox,
             { backgroundColor: colors.card, borderColor: colors.border },
           ]}
         >
@@ -116,7 +177,13 @@ export function DateTimeRow({ value, onChange }: Props) {
             value={value}
             mode={iosMode}
             onChange={(_, selected) => {
-              if (selected) onChange(selected);
+              if (selected) {
+                onChange(
+                  iosMode === "date"
+                    ? mergeDatetime(selected, value, "date")
+                    : mergeDatetime(value, selected, "time"),
+                );
+              }
               setIosMode(null);
             }}
           />
@@ -124,6 +191,26 @@ export function DateTimeRow({ value, onChange }: Props) {
       ) : null}
     </View>
   );
+}
+
+function mergeDatetime(
+  dateSource: Date,
+  timeSource: Date,
+  what: "date" | "time",
+): Date {
+  const result = new Date(dateSource);
+  if (what === "date") {
+    result.setHours(timeSource.getHours(), timeSource.getMinutes(), 0, 0);
+  } else {
+    const base = new Date(timeSource);
+    base.setFullYear(
+      dateSource.getFullYear(),
+      dateSource.getMonth(),
+      dateSource.getDate(),
+    );
+    return base;
+  }
+  return result;
 }
 
 const styles = StyleSheet.create({
@@ -148,7 +235,7 @@ const styles = StyleSheet.create({
     fontFamily: "Cairo_600SemiBold",
     fontSize: 14,
   },
-  iosPicker: {
+  pickerBox: {
     borderRadius: 16,
     borderWidth: 1,
     padding: 12,

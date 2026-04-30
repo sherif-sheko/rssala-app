@@ -13,7 +13,7 @@ import {
 import { TypeIcon } from "@/components/TypeIcon";
 import { useColors } from "@/hooks/useColors";
 import { formatTime } from "@/lib/format";
-import { REPEAT_LABELS_AR, ScheduleItem } from "@/lib/types";
+import { REPEAT_LABELS_AR, ScheduleItem, ScheduleStatus } from "@/lib/types";
 
 interface Props {
   item: ScheduleItem;
@@ -53,8 +53,13 @@ export function ScheduleCard({ item, onLongPress }: Props) {
         styles.card,
         {
           backgroundColor: colors.card,
-          borderColor: colors.border,
-          opacity: pressed ? 0.7 : item.status === "done" ? 0.55 : 1,
+          borderColor:
+            item.status === "failed"
+              ? colors.destructive
+              : item.status === "done"
+                ? colors.border
+                : colors.border,
+          opacity: pressed ? 0.7 : item.status === "done" ? 0.65 : 1,
         },
       ]}
     >
@@ -120,17 +125,49 @@ export function ScheduleCard({ item, onLongPress }: Props) {
             </Text>
           </View>
         ) : null}
-        {item.status === "done" ? (
-          <View
-            style={[styles.doneBadge, { backgroundColor: colors.muted }]}
-          >
-            <Feather name="check" size={11} color={colors.mutedForeground} />
-          </View>
-        ) : null}
+        <StatusBadge status={item.status} />
       </View>
     </Pressable>
   );
 }
+
+function StatusBadge({ status }: { status: ScheduleStatus }) {
+  const colors = useColors();
+  if (status === "pending") return null;
+  const cfg = {
+    done: {
+      icon: "check" as const,
+      bg: "#22c55e22",
+      color: "#16a34a",
+    },
+    failed: {
+      icon: "x" as const,
+      bg: colors.destructive + "22",
+      color: colors.destructive,
+    },
+    skipped: {
+      icon: "minus" as const,
+      bg: colors.muted,
+      color: colors.mutedForeground,
+    },
+  }[status] ?? null;
+  if (!cfg) return null;
+  return (
+    <View style={[badgeStyles.wrap, { backgroundColor: cfg.bg }]}>
+      <Feather name={cfg.icon} size={11} color={cfg.color} />
+    </View>
+  );
+}
+
+const badgeStyles = StyleSheet.create({
+  wrap: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+});
 
 const styles = StyleSheet.create({
   card: {
@@ -196,12 +233,5 @@ const styles = StyleSheet.create({
   repeat: {
     fontFamily: "Cairo_500Medium",
     fontSize: 11,
-  },
-  doneBadge: {
-    width: 18,
-    height: 18,
-    borderRadius: 9,
-    alignItems: "center",
-    justifyContent: "center",
   },
 });

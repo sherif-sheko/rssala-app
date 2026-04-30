@@ -7,7 +7,14 @@ export type ScheduleType =
 
 export type RepeatMode = "none" | "daily" | "weekly" | "monthly";
 
-export type ScheduleStatus = "pending" | "done" | "skipped";
+export type ScheduleStatus = "pending" | "done" | "failed" | "skipped";
+
+export const STATUS_LABELS_AR: Record<ScheduleStatus, string> = {
+  pending: "بانتظار الإرسال",
+  done: "تم الإرسال",
+  failed: "فشل الإرسال",
+  skipped: "تم التخطي",
+};
 
 export type WhatsappTarget = "contact" | "group" | "multi";
 
