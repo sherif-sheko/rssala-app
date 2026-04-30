@@ -1,7 +1,7 @@
 import * as Clipboard from "expo-clipboard";
 import * as Linking from "expo-linking";
 import * as Sharing from "expo-sharing";
-import { Alert, Platform } from "react-native";
+import { Alert, Platform, Share } from "react-native";
 
 import { Recipient, ScheduleItem } from "./types";
 
@@ -73,6 +73,42 @@ export function getRecipients(item: ScheduleItem): Recipient[] {
     return [{ phone: item.recipient, name: item.recipientName }];
   }
   return [];
+}
+
+/**
+ * Broadcast a single WhatsApp message/attachment to multiple contacts.
+ *
+ * WhatsApp does not allow third-party apps to auto-send messages or to
+ * pre-select recipients programmatically. The closest legitimate flow is the
+ * native OS share sheet: when the user picks WhatsApp, WhatsApp shows its own
+ * contact picker which allows multi-selecting up to ~5 contacts and sending
+ * the same message/attachment to all of them with one tap.
+ *
+ * - For text-only: uses RN's Share.share({ message })
+ * - With image/audio: copies caption to clipboard, then shareAsync(file)
+ */
+export async function broadcastWhatsapp(
+  message: string,
+  attachmentUri?: string,
+  attachmentMime?: string,
+): Promise<boolean> {
+  if (Platform.OS === "web") return false;
+  if (attachmentUri) {
+    await copyToClipboard(message);
+    return shareAttachment(attachmentUri, attachmentMime);
+  }
+  try {
+    const result = await Share.share(
+      { message },
+      {
+        dialogTitle: "اختر واتساب لإرسال الرسالة لعدة جهات",
+        subject: message.slice(0, 60),
+      },
+    );
+    return result.action !== Share.dismissedAction;
+  } catch {
+    return false;
+  }
 }
 
 /**

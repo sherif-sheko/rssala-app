@@ -12,6 +12,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { PrimaryButton } from "@/components/PrimaryButton";
 import { useColors } from "@/hooks/useColors";
 import {
+  broadcastWhatsapp,
   getRecipients,
   sendSmsToOne,
   sendWhatsappToOne,
@@ -26,8 +27,238 @@ interface Props {
 
 export function SendQueue({ item, onClose, onAllSent }: Props) {
   const colors = useColors();
-  const insets = useSafeAreaInsets();
   const recipients = getRecipients(item);
+  const isWhatsApp = item.type === "whatsapp";
+
+  if (isWhatsApp) {
+    return (
+      <BroadcastView
+        item={item}
+        recipients={recipients}
+        onClose={onClose}
+        onAllSent={onAllSent}
+      />
+    );
+  }
+
+  return (
+    <SmsQueueView
+      item={item}
+      recipients={recipients}
+      onClose={onClose}
+      onAllSent={onAllSent}
+    />
+  );
+}
+
+// =====================================================================
+// WhatsApp broadcast: one share sheet, user multi-selects in WhatsApp UI
+// =====================================================================
+function BroadcastView({
+  item,
+  recipients,
+  onClose,
+  onAllSent,
+}: {
+  item: ScheduleItem;
+  recipients: { phone: string; name?: string }[];
+  onClose: () => void;
+  onAllSent: () => void;
+}) {
+  const colors = useColors();
+  const insets = useSafeAreaInsets();
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
+  const message = item.message ?? "";
+  const hasAttachment = !!item.attachment;
+  const hint = hasAttachment
+    ? "هتفتح شيت المشاركة. اختر واتساب → اختار الجهات (تقدر تختار أكتر من واحدة) → ابعت. الرسالة منسوخة في الكليبورد عشان تلصقها كتعليق على المرفق."
+    : "هتفتح شيت المشاركة. اختر واتساب → اختار الجهات اللي تحت (تقدر تختار لحد 5 مرة واحدة) → ابعت بضغطة واحدة.";
+
+  const broadcast = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await broadcastWhatsapp(
+        message,
+        item.attachment?.uri,
+        item.attachment?.mimeType,
+      );
+      setDone(true);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <View style={[styles.root, { backgroundColor: colors.background }]}>
+      <View
+        style={[
+          styles.topBar,
+          { borderBottomColor: colors.border, paddingTop: 8 },
+        ]}
+      >
+        <Pressable
+          onPress={onClose}
+          hitSlop={12}
+          style={[
+            styles.iconBtn,
+            { backgroundColor: colors.card, borderColor: colors.border },
+          ]}
+        >
+          <Feather name="x" size={20} color={colors.foreground} />
+        </Pressable>
+        <Text style={[styles.topTitle, { color: colors.foreground }]}>
+          إرسال جماعي
+        </Text>
+        <View style={{ width: 40 }} />
+      </View>
+
+      <ScrollView
+        contentContainerStyle={{
+          padding: 22,
+          paddingBottom: insets.bottom + 32,
+          gap: 18,
+        }}
+      >
+        <View
+          style={[
+            styles.heroCard,
+            { backgroundColor: colors.card, borderColor: colors.primary },
+          ]}
+        >
+          <View
+            style={[
+              styles.heroIcon,
+              { backgroundColor: colors.primary },
+            ]}
+          >
+            <Feather name="users" size={28} color={colors.primaryForeground} />
+          </View>
+          <Text style={[styles.heroTitle, { color: colors.foreground }]}>
+            رسالة واحدة لعدة جهات
+          </Text>
+          <Text
+            style={[styles.heroSub, { color: colors.mutedForeground }]}
+          >
+            {hint}
+          </Text>
+        </View>
+
+        <Text style={[styles.queueLabel, { color: colors.mutedForeground }]}>
+          الجهات المحددة ({recipients.length})
+        </Text>
+        <View style={{ gap: 8 }}>
+          {recipients.map((r, i) => (
+            <View
+              key={`${r.phone}-${i}`}
+              style={[
+                styles.queueRow,
+                {
+                  backgroundColor: colors.card,
+                  borderColor: colors.border,
+                },
+              ]}
+            >
+              <View
+                style={[
+                  styles.queueIdx,
+                  { backgroundColor: colors.muted },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.queueIdxText,
+                    { color: colors.foreground },
+                  ]}
+                >
+                  {i + 1}
+                </Text>
+              </View>
+              <View style={{ flex: 1, alignItems: "flex-end" }}>
+                {r.name ? (
+                  <Text
+                    style={[
+                      styles.queueName,
+                      { color: colors.foreground },
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {r.name}
+                  </Text>
+                ) : null}
+                <Text
+                  style={[
+                    styles.queuePhone,
+                    { color: colors.mutedForeground },
+                  ]}
+                  numberOfLines={1}
+                >
+                  {r.phone}
+                </Text>
+              </View>
+            </View>
+          ))}
+        </View>
+
+        {!done ? (
+          <PrimaryButton
+            label={busy ? "جاري الفتح..." : "افتح شيت المشاركة"}
+            icon="share-2"
+            onPress={broadcast}
+            disabled={busy}
+          />
+        ) : (
+          <>
+            <View
+              style={[
+                styles.doneCard,
+                { backgroundColor: colors.card, borderColor: colors.border },
+              ]}
+            >
+              <Feather name="check-circle" size={48} color={colors.primary} />
+              <Text style={[styles.doneTitle, { color: colors.foreground }]}>
+                تم فتح شيت المشاركة
+              </Text>
+              <Text
+                style={[styles.doneSub, { color: colors.mutedForeground }]}
+              >
+                لو احتجت تعيد المحاولة اضغط الزرار تحت
+              </Text>
+            </View>
+            <PrimaryButton
+              label="إعادة الفتح"
+              icon="share-2"
+              onPress={() => {
+                setDone(false);
+                broadcast();
+              }}
+              variant="ghost"
+            />
+            <PrimaryButton label="إنهاء" icon="check" onPress={onAllSent} />
+          </>
+        )}
+      </ScrollView>
+    </View>
+  );
+}
+
+// =====================================================================
+// SMS sequential queue: SMS apps don't support multi-recipient share
+// =====================================================================
+function SmsQueueView({
+  item,
+  recipients,
+  onClose,
+  onAllSent,
+}: {
+  item: ScheduleItem;
+  recipients: { phone: string; name?: string }[];
+  onClose: () => void;
+  onAllSent: () => void;
+}) {
+  const colors = useColors();
+  const insets = useSafeAreaInsets();
   const [sentIdx, setSentIdx] = useState<Set<number>>(new Set());
   const [busy, setBusy] = useState(false);
 
@@ -70,10 +301,6 @@ export function SendQueue({ item, onClose, onAllSent }: Props) {
       next.add(currentIdx);
       return next;
     });
-  };
-
-  const handleFinish = () => {
-    onAllSent();
   };
 
   return (
@@ -321,7 +548,7 @@ export function SendQueue({ item, onClose, onAllSent }: Props) {
         </View>
 
         {allDone ? (
-          <PrimaryButton label="إنهاء" icon="check" onPress={handleFinish} />
+          <PrimaryButton label="إنهاء" icon="check" onPress={onAllSent} />
         ) : null}
       </ScrollView>
     </View>
@@ -351,6 +578,34 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1,
+  },
+  heroCard: {
+    padding: 22,
+    borderRadius: 18,
+    borderWidth: 1.5,
+    alignItems: "center",
+    gap: 10,
+  },
+  heroIcon: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 4,
+  },
+  heroTitle: {
+    fontFamily: "Cairo_700Bold",
+    fontSize: 17,
+    textAlign: "center",
+    writingDirection: "rtl",
+  },
+  heroSub: {
+    fontFamily: "Cairo_500Medium",
+    fontSize: 13,
+    lineHeight: 22,
+    textAlign: "center",
+    writingDirection: "rtl",
   },
   progressCard: {
     padding: 18,

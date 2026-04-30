@@ -7,8 +7,8 @@ pnpm workspace monorepo using TypeScript. Each package manages its own dependenc
 ## Artifacts
 
 - **Schedo** (`artifacts/schedo`) — Arabic-first mobile scheduling app (Expo). Schedules WhatsApp/SMS/Call/Email/Reminders with local notifications and quick-action launches into the destination app. Uses AsyncStorage for persistence. Cairo font for Arabic UI.
-  - Multi-recipient WhatsApp/SMS (up to 5 contacts) with sequential send queue UI.
-  - WhatsApp image attachments (gallery/camera) and voice recording — shared via OS share sheet.
+  - Multi-recipient WhatsApp uses native OS share sheet so the user multi-selects contacts inside WhatsApp's own picker (one tap, one message). SMS multi-recipient falls back to sequential queue (SMS apps don't support multi-share).
+  - WhatsApp image attachments (gallery/camera) — copied to `documentDirectory` so they persist until the scheduled time. Voice recording also persisted. Shared via OS share sheet.
   - WhatsApp group sending via invite link (message auto-copied to clipboard).
   - Custom notification ringtones for reminders (5 bundled WAV sounds + system default).
 
