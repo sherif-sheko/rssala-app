@@ -5,10 +5,13 @@ import {
   Cairo_700Bold,
   useFonts,
 } from "@expo-google-fonts/cairo";
+import Feather from "@expo/vector-icons/Feather";
+import FontAwesome5 from "@expo/vector-icons/FontAwesome5";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { useRouter, Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { Platform } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
@@ -101,35 +104,34 @@ function RootLayoutNav() {
 }
 
 export default function RootLayout() {
+  // Cairo + lightweight icon fonts (Feather ~55KB, Ionicons ~340KB).
+  // These must load before the app renders for correct text and common icons.
   const [fontsLoaded, fontError] = useFonts({
     Cairo_400Regular,
     Cairo_500Medium,
     Cairo_600SemiBold,
     Cairo_700Bold,
+    ...Feather.font,
+    ...Ionicons.font,
+    ...FontAwesome5.font,
   });
 
-  // Load vector-icon fonts separately so a failure there doesn't block Cairo
+  // Safety timeout: render the app after 4 s even if fonts are still loading
+  // (e.g. very slow network). Icons may briefly appear as boxes but the app
+  // will at least be usable.
+  const [timedOut, setTimedOut] = useState(false);
   useEffect(() => {
-    import("expo-font").then(({ loadAsync }) => {
-      import("@expo/vector-icons/Feather").then((M) =>
-        loadAsync(M.default.font).catch(() => {}),
-      );
-      import("@expo/vector-icons/Ionicons").then((M) =>
-        loadAsync(M.default.font).catch(() => {}),
-      );
-      import("@expo/vector-icons/FontAwesome5").then((M) =>
-        loadAsync(M.default.font).catch(() => {}),
-      );
-    });
+    const t = setTimeout(() => setTimedOut(true), 4000);
+    return () => clearTimeout(t);
   }, []);
 
   useEffect(() => {
-    if (fontsLoaded || fontError) {
+    if (fontsLoaded || fontError || timedOut) {
       SplashScreen.hideAsync();
     }
-  }, [fontsLoaded, fontError]);
+  }, [fontsLoaded, fontError, timedOut]);
 
-  if (!fontsLoaded && !fontError) return null;
+  if (!fontsLoaded && !fontError && !timedOut) return null;
 
   return (
     <SafeAreaProvider>

@@ -2,7 +2,7 @@ import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import {
   Alert,
   FlatList,
@@ -18,6 +18,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AutoSendSetupBanner } from "@/components/AutoSendSetup";
 import { EmptyState } from "@/components/EmptyState";
+import { PermissionsOnboarding } from "@/components/PermissionsOnboarding";
 import { ScheduleCard } from "@/components/ScheduleCard";
 import { SectionHeader } from "@/components/SectionHeader";
 import { useColors } from "@/hooks/useColors";
@@ -36,6 +37,7 @@ export default function HomeScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const [onboardingDone, setOnboardingDone] = useState(false);
   const { data: items = [], isLoading, refetch, isRefetching } = useSchedules();
   const deleteSchedule = useDeleteSchedule();
 
@@ -104,6 +106,7 @@ export default function HomeScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <PermissionsOnboarding onDone={() => setOnboardingDone(true)} />
       <StatusBar barStyle="dark-content" />
       <View style={[styles.headerWrap, { paddingTop: insets.top + webTopInset }]}>
         <View style={styles.headerRow}>

@@ -6,11 +6,26 @@ pnpm workspace monorepo using TypeScript. Each package manages its own dependenc
 
 ## Artifacts
 
-- **Schedo** (`artifacts/schedo`) — Arabic-first mobile scheduling app (Expo). Schedules WhatsApp/SMS/Call/Email/Reminders with local notifications and quick-action launches into the destination app. Uses AsyncStorage for persistence. Cairo font for Arabic UI.
-  - Multi-recipient WhatsApp uses native OS share sheet so the user multi-selects contacts inside WhatsApp's own picker (one tap, one message). SMS multi-recipient falls back to sequential queue (SMS apps don't support multi-share).
-  - WhatsApp image attachments (gallery/camera) — copied to `documentDirectory` so they persist until the scheduled time. Voice recording also persisted. Shared via OS share sheet.
+- **رسالة / Risala** (`artifacts/schedo`) — Arabic-first (RTL, Cairo font) mobile scheduling app (Expo SDK 54). Schedules WhatsApp/SMS/Call/Email/Reminders with local notifications and auto-send via Android Accessibility Service.
+  - **App name**: رسالة (`app.json` → `name: "رسالة"`)
+  - **Android package**: `io.schedo.app`
+  - **WhatsApp auto-send**: AlarmManager + Android Accessibility Service (no user notification, sends automatically at scheduled time)
+  - **Multiple WhatsApp accounts**: user picks `com.whatsapp` vs `com.whatsapp.w4b` (business) before contact selection via `WaAccountPicker`
+  - **Permissions onboarding**: `PermissionsOnboarding` modal shown on first launch, tracked via AsyncStorage
+  - **Icon fonts**: Feather, Ionicons, FontAwesome5 all loaded in `useFonts` (4-second timeout fallback prevents blank screen on slow networks)
+  - Multi-recipient WhatsApp uses native OS share sheet. SMS multi-recipient: sequential queue.
+  - WhatsApp image attachments (gallery/camera) copied to `documentDirectory`. Voice recording also persisted.
   - WhatsApp group sending via invite link (message auto-copied to clipboard).
   - Custom notification ringtones for reminders (5 bundled WAV sounds + system default).
+
+## Metro Config (Critical for Expo Go icon support)
+
+`artifacts/schedo/metro.config.js` is configured to:
+- `watchFolders: [workspaceRoot]` — expose pnpm workspace root to Metro
+- `nodeModulesPaths: [projectRoot/node_modules, workspaceRoot/node_modules]`
+- `unstable_enableSymlinks: true` — follow pnpm symlinks to find font files
+
+Without these, `@expo/vector-icons` fonts cannot be found through pnpm symlinks and show as boxes.
 
 ## Stack
 
