@@ -11,6 +11,7 @@ import {
   upsertItem,
 } from "@/lib/storage";
 import { ScheduleItem } from "@/lib/types";
+import { syncWaAutoSend } from "@/hooks/useWaAutoSender";
 
 const KEY = ["schedules"] as const;
 
@@ -57,6 +58,8 @@ export function useSaveSchedule() {
       const notificationId = await scheduleForItem(item);
       const finalItem = { ...item, notificationId };
       await upsertItem(finalItem);
+      // Also schedule native auto-send (Android only, WhatsApp/SMS only)
+      syncWaAutoSend(finalItem);
       return finalItem;
     },
     onSuccess: () => {
@@ -74,6 +77,7 @@ export function useDeleteSchedule() {
       if (found?.notificationId) {
         await cancelNotification(found.notificationId);
       }
+      if (found) syncWaAutoSend(found, true);
       await deleteFromStorage(id);
       return id;
     },

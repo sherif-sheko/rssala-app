@@ -1,5 +1,4 @@
 import { Feather } from "@expo/vector-icons";
-import { reloadAppAsync } from "expo";
 import React, { useState } from "react";
 import {
   Modal,
@@ -13,6 +12,12 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useColors } from "@/hooks/useColors";
+
+async function reloadAppAsync(): Promise<void> {
+  if (typeof window !== "undefined") {
+    window.location.reload();
+  }
+}
 
 export type ErrorFallbackProps = {
   error: Error;

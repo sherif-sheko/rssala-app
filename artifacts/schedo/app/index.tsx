@@ -16,6 +16,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { AutoSendSetupBanner } from "@/components/AutoSendSetup";
 import { EmptyState } from "@/components/EmptyState";
 import { ScheduleCard } from "@/components/ScheduleCard";
 import { SectionHeader } from "@/components/SectionHeader";
@@ -126,6 +127,8 @@ export default function HomeScreen() {
           </View>
         </View>
       </View>
+
+      <AutoSendSetupBanner />
 
       {isLoading ? null : items.length === 0 ? (
         <View style={styles.emptyWrap}>

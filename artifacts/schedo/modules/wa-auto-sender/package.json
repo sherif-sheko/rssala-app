@@ -1,0 +1,7 @@
+{
+  "name": "wa-auto-sender",
+  "version": "1.0.0",
+  "description": "WhatsApp auto-send via Accessibility Service",
+  "main": "index",
+  "private": true
+}

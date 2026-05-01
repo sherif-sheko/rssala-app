@@ -1,0 +1,26 @@
+diff --git a/src/lib/createWebsocketServer.js b/src/lib/createWebsocketServer.js
+index a1cc95debcde125f54e6e37bdcec5eadd93f64b5..87f865c23f149ff48c85991861ddaa107e183f6b 100644
+--- a/src/lib/createWebsocketServer.js
++++ b/src/lib/createWebsocketServer.js
+@@ -34,8 +34,19 @@ function createWebsocketServer({ websocketServer }) {
+       connected = false;
+     });
+     ws.on("message", (message) => {
+-      websocketServer.onClientMessage &&
+-        websocketServer.onClientMessage(client, message, sendFn);
++      if (!websocketServer.onClientMessage) {
++        return;
++      }
++      const result = websocketServer.onClientMessage(client, message, sendFn);
++      // Prevent unhandled promise rejections from HMR message errors (e.g.
++      // empty-path web URLs like "/?platform=web" in Replit's proxy setup).
++      if (result && typeof result.catch === "function") {
++        result.catch((err) => {
++          if (process.env.NODE_ENV !== "production") {
++            console.warn("[Metro HMR] Ignored error:", err.message);
++          }
++        });
++      }
+     });
+   });
+   return wss;

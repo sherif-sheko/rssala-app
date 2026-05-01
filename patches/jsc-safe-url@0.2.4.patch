@@ -1,0 +1,19 @@
+diff --git a/index.js b/index.js
+index b64d03f6335539d5879a0eb9369167aea668e497..b4f456ced56e642849ed5f764900db2373ed6558 100644
+--- a/index.js
++++ b/index.js
+@@ -71,9 +71,11 @@ function toJscSafeUrl(urlToConvert /*:string */) /*:string */ {
+     parsedUrl.queryWithoutQuestionMark.length > 0 &&
+     (parsedUrl.path === "" || parsedUrl.path === "/")
+   ) {
+-    throw new Error(
+-      `The given URL "${urlToConvert}" has an empty path and cannot be converted to a JSC-safe format.`
+-    );
++    // Return the original URL unchanged instead of throwing — Metro's HMR
++    // server sends root-path URLs for web-platform previews (e.g. /?platform=web)
++    // which have no meaningful bundle entry point. Swallowing the error keeps
++    // the server alive; HMR simply won't work for that request.
++    return urlToConvert;
+   }
+   return (
+     parsedUrl.schemeAndAuthority +

@@ -19,7 +19,16 @@
         "LSApplicationQueriesSchemes": ["whatsapp", "tel", "sms", "mailto"]
       }
     },
-    "android": {},
+    "android": {
+      "package": "io.schedo.app",
+      "permissions": [
+        "android.permission.SCHEDULE_EXACT_ALARM",
+        "android.permission.USE_EXACT_ALARM",
+        "android.permission.RECEIVE_BOOT_COMPLETED",
+        "android.permission.WAKE_LOCK",
+        "android.permission.QUERY_ALL_PACKAGES"
+      ]
+    },
     "web": {
       "favicon": "./assets/images/icon.png"
     },
@@ -63,7 +72,8 @@
         {
           "contactsPermission": "يحتاج التطبيق للوصول إلى جهات الاتصال لاختيار المستلمين بسهولة."
         }
-      ]
+      ],
+      "./modules/wa-auto-sender/plugin"
     ],
     "experiments": {
       "typedRoutes": true,

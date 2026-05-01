@@ -3,30 +3,11 @@ import * as Linking from "expo-linking";
 import * as Sharing from "expo-sharing";
 import { Alert, Platform, Share } from "react-native";
 
+import { normalizePhone } from "./phoneUtils";
 import { Recipient, ScheduleItem } from "./types";
 
-function cleanPhone(raw: string): string {
-  return raw.replace(/[^+\d]/g, "");
-}
-
-/**
- * Normalise a phone number to E.164 digits (no + prefix) for wa.me URLs.
- * Handles:
- *   +201XXXXXXXX  → 201XXXXXXXX
- *   00201XXXXXXX  → 201XXXXXXXX
- *   01XXXXXXXXX   → 201XXXXXXXX  (Egyptian local → E.164 best-effort)
- *   1XXXXXXXXXX   → 11-digit US  → kept as-is (already E.164 without +)
- */
-function normalizePhoneForWa(raw: string): string {
-  const digits = raw.replace(/[^\d+]/g, "");
-  // Already E.164 with +
-  if (digits.startsWith("+")) return digits.slice(1);
-  // 00 international prefix
-  if (digits.startsWith("00")) return digits.slice(2);
-  // Egyptian local: 01XXXXXXXXX (11 digits)
-  if (/^01\d{9}$/.test(digits)) return `20${digits.slice(1)}`;
-  return digits;
-}
+// local alias kept for readability in this file
+const normalizePhoneForWa = normalizePhone;
 
 async function tryOpen(url: string): Promise<boolean> {
   try {
