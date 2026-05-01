@@ -369,6 +369,19 @@ export function ScheduleForm({ initial, onClose }: Props) {
           <RepeatPicker value={repeat} onChange={setRepeat} />
         </Section>
 
+        <View
+          style={[
+            styles.infoBox,
+            { backgroundColor: colors.card, borderColor: colors.border },
+          ]}
+        >
+          <Feather name="info" size={15} color={colors.primary} />
+          <Text style={[styles.infoText, { color: colors.mutedForeground }]}>
+            عند حلول الوقت المحدد، ستصلك إشعار على هاتفك. اضغط عليه لفتح
+            التطبيق وإرسال الرسالة بنقرة واحدة.
+          </Text>
+        </View>
+
         <PrimaryButton
           label={initial ? "حفظ التعديلات" : "جدولة"}
           icon="check"
@@ -453,5 +466,21 @@ const styles = StyleSheet.create({
     writingDirection: "rtl",
     paddingHorizontal: 4,
     lineHeight: 18,
+  },
+  infoBox: {
+    flexDirection: "row-reverse",
+    alignItems: "flex-start",
+    gap: 10,
+    padding: 14,
+    borderRadius: 14,
+    borderWidth: 1,
+  },
+  infoText: {
+    flex: 1,
+    fontFamily: "Cairo_500Medium",
+    fontSize: 12,
+    textAlign: "right",
+    writingDirection: "rtl",
+    lineHeight: 20,
   },
 });

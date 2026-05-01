@@ -109,9 +109,8 @@ export async function cancelNotification(id?: string): Promise<void> {
 
 function buildBody(item: ScheduleItem): string {
   if (item.type === "call") {
-    return item.recipientName
-      ? `اتصل بـ ${item.recipientName}`
-      : `اتصل بـ ${item.recipient}`;
+    const who = item.recipientName || item.recipient;
+    return `اضغط للاتصال بـ ${who}`;
   }
   if (item.type === "reminder") {
     return item.message ?? "حان وقت التذكير";
@@ -119,16 +118,12 @@ function buildBody(item: ScheduleItem): string {
   if (item.recipients && item.recipients.length > 1) {
     const count = item.recipients.length;
     return item.message
-      ? `إلى ${count} جهات: ${item.message.slice(0, 60)}`
-      : `إلى ${count} جهات اتصال`;
+      ? `اضغط لإرسال رسالتك لـ ${count} جهات اتصال`
+      : `اضغط لإرسال إلى ${count} جهات اتصال`;
   }
   if (item.whatsappTarget === "group") {
-    return item.message
-      ? `جروب: ${item.message.slice(0, 80)}`
-      : "إرسال إلى جروب واتساب";
+    return "اضغط لإرسال الرسالة إلى الجروب";
   }
   const who = item.recipientName || item.recipient;
-  return item.message
-    ? `إلى ${who}: ${item.message.slice(0, 80)}`
-    : `إلى ${who}`;
+  return `اضغط لإرسال رسالتك إلى ${who}`;
 }
