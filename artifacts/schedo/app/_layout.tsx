@@ -26,18 +26,35 @@ function RootLayoutNav() {
   const router = useRouter();
 
   useEffect(() => {
-    configureNotifications();
-    const sub = Notifications.addNotificationResponseReceivedListener(
-      (response) => {
-        const itemId = (response.notification.request.content.data as {
-          itemId?: string;
-        })?.itemId;
-        if (itemId) {
-          router.push(`/edit/${itemId}`);
-        }
-      },
-    );
-    return () => sub.remove();
+    configureNotifications().catch(() => {});
+    let sub: { remove: () => void } | null = null;
+    try {
+      sub = Notifications.addNotificationResponseReceivedListener(
+        (response) => {
+          try {
+            const itemId = (
+              response.notification.request.content.data as {
+                itemId?: string;
+              }
+            )?.itemId;
+            if (itemId) {
+              router.push(`/edit/${itemId}`);
+            }
+          } catch {
+            // ignore navigation error
+          }
+        },
+      );
+    } catch {
+      // expo-notifications response listener not supported in this environment
+    }
+    return () => {
+      try {
+        sub?.remove();
+      } catch {
+        // ignore
+      }
+    };
   }, [router]);
 
   return (

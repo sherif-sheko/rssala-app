@@ -139,7 +139,31 @@ export function ScheduleForm({ initial, onClose }: Props) {
   ]);
 
   const handleSave = () => {
-    if (!canSave) return;
+    if (!title.trim()) {
+      Alert.alert("حقل مطلوب", "من فضلك أدخل عنوان الجدولة.");
+      return;
+    }
+    if (type === "call" || type === "email") {
+      if (!recipient.trim()) {
+        Alert.alert(
+          "حقل مطلوب",
+          type === "email"
+            ? "من فضلك أدخل عنوان البريد الإلكتروني."
+            : "من فضلك أدخل رقم الهاتف أو اختر جهة اتصال.",
+        );
+        return;
+      }
+    } else if (type === "whatsapp" || type === "sms") {
+      if (whatsappTarget === "group") {
+        if (groupLink.trim().length < 5) {
+          Alert.alert("حقل مطلوب", "من فضلك أدخل رابط الجروب.");
+          return;
+        }
+      } else if (recipients.length === 0) {
+        Alert.alert("حقل مطلوب", "من فضلك اختر جهة اتصال واحدة على الأقل.");
+        return;
+      }
+    }
     if (date.getTime() <= Date.now()) {
       Alert.alert("الوقت غير صحيح", "اختر وقتًا في المستقبل.");
       return;
@@ -350,7 +374,6 @@ export function ScheduleForm({ initial, onClose }: Props) {
           icon="check"
           onPress={handleSave}
           loading={save.isPending}
-          disabled={!canSave}
         />
 
         {initial ? (
