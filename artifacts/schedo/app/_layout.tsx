@@ -33,8 +33,16 @@ function RootLayoutNav() {
     // Dynamically import Notifications to avoid Expo Go push-notification warning
     // at module load time. Local notifications still work; only remote push is removed.
     if (Platform.OS !== "web") {
+      const origError = console.error.bind(console);
+      console.error = (...args: unknown[]) => {
+        const msg = typeof args[0] === "string" ? args[0] : "";
+        if (msg.includes("expo-notifications") && msg.includes("Expo Go"))
+          return;
+        origError(...args);
+      };
       import("expo-notifications")
         .then((Notifications) => {
+          console.error = origError;
           try {
             sub = Notifications.addNotificationResponseReceivedListener(
               (response) => {
@@ -56,7 +64,9 @@ function RootLayoutNav() {
             // listener not supported in this environment
           }
         })
-        .catch(() => {});
+        .catch(() => {
+          console.error = origError;
+        });
     }
     return () => {
       try {

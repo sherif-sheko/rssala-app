@@ -2,13 +2,27 @@ import { Platform } from "react-native";
 
 import { ScheduleItem, SOUND_FILES, TYPE_LABELS_AR } from "./types";
 
-// Lazy-load expo-notifications to avoid the Expo Go push-notification
-// console error that fires at module-import time in SDK 53+.
+// Lazy-load expo-notifications. The module calls console.error() at init time
+// in Expo Go (SDK 53+) about push notifications being unsupported. We suppress
+// that specific message because we only use local (scheduled) notifications.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 let _N: any = null;
 async function getN() {
   if (!_N) {
-    _N = await import("expo-notifications");
+    const origError = console.error.bind(console);
+    // Temporarily suppress the Expo Go push-notification warning
+    console.error = (...args: unknown[]) => {
+      const msg = typeof args[0] === "string" ? args[0] : "";
+      if (msg.includes("expo-notifications") && msg.includes("Expo Go")) {
+        return;
+      }
+      origError(...args);
+    };
+    try {
+      _N = await import("expo-notifications");
+    } finally {
+      console.error = origError;
+    }
   }
   return _N;
 }
