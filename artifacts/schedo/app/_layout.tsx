@@ -5,7 +5,9 @@ import {
   Cairo_700Bold,
   useFonts,
 } from "@expo-google-fonts/cairo";
-import * as Notifications from "expo-notifications";
+import Feather from "@expo/vector-icons/Feather";
+import FontAwesome5 from "@expo/vector-icons/FontAwesome5";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { useRouter, Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -28,25 +30,33 @@ function RootLayoutNav() {
   useEffect(() => {
     configureNotifications().catch(() => {});
     let sub: { remove: () => void } | null = null;
-    try {
-      sub = Notifications.addNotificationResponseReceivedListener(
-        (response) => {
+    // Dynamically import Notifications to avoid Expo Go push-notification warning
+    // at module load time. Local notifications still work; only remote push is removed.
+    if (Platform.OS !== "web") {
+      import("expo-notifications")
+        .then((Notifications) => {
           try {
-            const itemId = (
-              response.notification.request.content.data as {
-                itemId?: string;
-              }
-            )?.itemId;
-            if (itemId) {
-              router.push(`/edit/${itemId}`);
-            }
+            sub = Notifications.addNotificationResponseReceivedListener(
+              (response) => {
+                try {
+                  const itemId = (
+                    response.notification.request.content.data as {
+                      itemId?: string;
+                    }
+                  )?.itemId;
+                  if (itemId) {
+                    router.push(`/edit/${itemId}`);
+                  }
+                } catch {
+                  // ignore navigation error
+                }
+              },
+            );
           } catch {
-            // ignore navigation error
+            // listener not supported in this environment
           }
-        },
-      );
-    } catch {
-      // expo-notifications response listener not supported in this environment
+        })
+        .catch(() => {});
     }
     return () => {
       try {
@@ -89,6 +99,10 @@ export default function RootLayout() {
     Cairo_500Medium,
     Cairo_600SemiBold,
     Cairo_700Bold,
+    // Load vector-icon fonts explicitly so icons render correctly in Expo Go
+    ...Feather.font,
+    ...Ionicons.font,
+    ...FontAwesome5.font,
   });
 
   useEffect(() => {
