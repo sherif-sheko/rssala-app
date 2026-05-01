@@ -74,6 +74,7 @@ export function syncWaAutoSend(item: ScheduleItem, cancel = false): void {
       phone: normalizePhone(phone),
       message,
       scheduledAt,
+      waPackage: item.waAccountPackage ?? "com.whatsapp",
     });
   } catch {
     // ignore — will fall back to notification

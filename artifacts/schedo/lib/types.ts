@@ -42,6 +42,14 @@ export type ReminderSound =
   | "alarm"
   | "classic";
 
+/** WhatsApp app package identifier */
+export type WhatsAppPackage = "com.whatsapp" | "com.whatsapp.w4b";
+
+export const WA_PACKAGE_LABELS: Record<WhatsAppPackage, string> = {
+  "com.whatsapp": "واتساب",
+  "com.whatsapp.w4b": "واتساب للأعمال",
+};
+
 export interface ScheduleItem {
   id: string;
   type: ScheduleType;
@@ -61,6 +69,9 @@ export interface ScheduleItem {
   recipients?: Recipient[];
   groupLink?: string;
   attachment?: Attachment;
+
+  /** Which WhatsApp app to use for sending (default: com.whatsapp) */
+  waAccountPackage?: WhatsAppPackage;
 
   // Reminder extras
   sound?: ReminderSound;

@@ -5,9 +5,6 @@ import {
   Cairo_700Bold,
   useFonts,
 } from "@expo-google-fonts/cairo";
-import Feather from "@expo/vector-icons/Feather";
-import FontAwesome5 from "@expo/vector-icons/FontAwesome5";
-import Ionicons from "@expo/vector-icons/Ionicons";
 import { useRouter, Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -109,11 +106,22 @@ export default function RootLayout() {
     Cairo_500Medium,
     Cairo_600SemiBold,
     Cairo_700Bold,
-    // Load vector-icon fonts explicitly so icons render correctly in Expo Go
-    ...Feather.font,
-    ...Ionicons.font,
-    ...FontAwesome5.font,
   });
+
+  // Load vector-icon fonts separately so a failure there doesn't block Cairo
+  useEffect(() => {
+    import("expo-font").then(({ loadAsync }) => {
+      import("@expo/vector-icons/Feather").then((M) =>
+        loadAsync(M.default.font).catch(() => {}),
+      );
+      import("@expo/vector-icons/Ionicons").then((M) =>
+        loadAsync(M.default.font).catch(() => {}),
+      );
+      import("@expo/vector-icons/FontAwesome5").then((M) =>
+        loadAsync(M.default.font).catch(() => {}),
+      );
+    });
+  }, []);
 
   useEffect(() => {
     if (fontsLoaded || fontError) {

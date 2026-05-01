@@ -54,11 +54,19 @@ export function useSaveSchedule() {
         repeat: input.repeat,
         status: existing?.status ?? "pending",
         createdAt: existing?.createdAt ?? new Date().toISOString(),
+        waAccountPackage: input.waAccountPackage,
       };
-      const notificationId = await scheduleForItem(item);
+
+      // WhatsApp auto-sends directly — no notification needed for the user.
+      // For all other types, schedule a local notification.
+      let notificationId: string | undefined;
+      if (item.type !== "whatsapp") {
+        notificationId = await scheduleForItem(item);
+      }
+
       const finalItem = { ...item, notificationId };
       await upsertItem(finalItem);
-      // Also schedule native auto-send (Android only, WhatsApp/SMS only)
+      // Schedule native auto-send (Android only, WhatsApp/SMS only)
       syncWaAutoSend(finalItem);
       return finalItem;
     },

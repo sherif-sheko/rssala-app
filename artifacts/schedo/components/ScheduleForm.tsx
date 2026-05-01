@@ -20,6 +20,7 @@ import { RepeatPicker } from "@/components/RepeatPicker";
 import { SingleRecipientField } from "@/components/SingleRecipientField";
 import { SoundPicker } from "@/components/SoundPicker";
 import { TypePicker } from "@/components/TypePicker";
+import { WaAccountPicker } from "@/components/WaAccountPicker";
 import { WhatsappTargetPicker } from "@/components/WhatsappTargetPicker";
 import { useColors } from "@/hooks/useColors";
 import {
@@ -36,6 +37,7 @@ import {
   ScheduleType,
   TYPE_LABELS_AR,
   WhatsappTarget,
+  WhatsAppPackage,
 } from "@/lib/types";
 
 interface Props {
@@ -81,6 +83,9 @@ export function ScheduleForm({ initial, onClose }: Props) {
   );
   const [whatsappTarget, setWhatsappTarget] = useState<WhatsappTarget>(
     initial?.whatsappTarget ?? "contact",
+  );
+  const [waAccountPackage, setWaAccountPackage] = useState<WhatsAppPackage>(
+    initial?.waAccountPackage ?? "com.whatsapp",
   );
   const [groupLink, setGroupLink] = useState(initial?.groupLink ?? "");
   const [attachment, setAttachment] = useState<Attachment | undefined>(
@@ -196,6 +201,7 @@ export function ScheduleForm({ initial, onClose }: Props) {
       recipientName: finalRecipientName,
       recipients: finalRecipients,
       whatsappTarget: type === "whatsapp" ? whatsappTarget : undefined,
+      waAccountPackage: type === "whatsapp" ? waAccountPackage : undefined,
       groupLink: finalGroupLink,
       attachment: type === "whatsapp" ? attachment : undefined,
       message: message.trim() || undefined,
@@ -275,6 +281,15 @@ export function ScheduleForm({ initial, onClose }: Props) {
             placeholder={`مثال: تهنئة ${TYPE_LABELS_AR[type]}`}
           />
         </Section>
+
+        {type === "whatsapp" ? (
+          <Section label="حساب الواتساب">
+            <WaAccountPicker
+              value={waAccountPackage}
+              onChange={setWaAccountPackage}
+            />
+          </Section>
+        ) : null}
 
         {showWhatsappTargetPicker ? (
           <Section label="إرسال إلى">
