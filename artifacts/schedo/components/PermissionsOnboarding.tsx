@@ -1,5 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Contacts from "expo-contacts";
+import Constants, { ExecutionEnvironment } from "expo-constants";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   AppState,
@@ -20,6 +21,10 @@ import {
 } from "@/modules/wa-auto-sender";
 
 const SHOWN_KEY = "permissions_onboarding_shown_v1";
+
+/** True when running inside Expo Go (not a full native build). */
+const isExpoGo =
+  Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
 
 interface PermItem {
   key: string;
@@ -161,10 +166,11 @@ export function PermissionsOnboarding({ onDone }: Props) {
     {
       key: "accessibility",
       title: "خدمة إمكانية الوصول",
-      description:
-        "ضرورية لإرسال رسائل الواتساب تلقائياً عند حلول الموعد بدون أي تدخل منك. يجب تفعيلها من الإعدادات.",
-      required: true,
-      status: accessibilityOk ? "granted" : "denied",
+      description: isExpoGo
+        ? "هذه الميزة تعمل فقط في نسخة APK المثبتة مباشرة (ليس Expo Go). ستظهر التطبيق في قائمة الخدمات بعد تثبيت APK."
+        : "ضرورية لإرسال رسائل الواتساب تلقائياً عند حلول الموعد بدون أي تدخل منك. يجب تفعيلها من الإعدادات.",
+      required: !isExpoGo,
+      status: isExpoGo ? "granted" : accessibilityOk ? "granted" : "denied",
       onRequest: requestAccessibility,
     },
   ];

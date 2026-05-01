@@ -1,26 +1,53 @@
 import { Feather } from "@expo/vector-icons";
+import Constants, { ExecutionEnvironment } from "expo-constants";
 import React from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { useColors } from "@/hooks/useColors";
 import { useWaAutoSetup } from "@/hooks/useWaAutoSender";
 
+/** True when running inside Expo Go (not a standalone / development build). */
+const isExpoGo =
+  Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
+
 /**
  * Banner shown when the WhatsApp auto-send Accessibility Service is not enabled.
  * Only shown on Android.
  */
 export function AutoSendSetupBanner() {
-  const colors = useColors();
   const { accessibilityOk, refresh, openSettings } = useWaAutoSetup();
 
   if (Platform.OS !== "android") return null;
   if (accessibilityOk) return null;
 
+  if (isExpoGo) {
+    return (
+      <View
+        style={[
+          styles.banner,
+          { backgroundColor: "#F0F9FF", borderColor: "#7DD3FC" },
+        ]}
+      >
+        <View style={styles.row}>
+          <Feather name="info" size={18} color="#0369A1" />
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.title, { color: "#0C4A6E" }]}>
+              الإرسال التلقائي عبر واتساب
+            </Text>
+            <Text style={[styles.sub, { color: "#0369A1" }]}>
+              هذه الميزة تعمل فقط في نسخة APK المثبتة مباشرة على الجهاز.
+              Expo Go لا يدعم خدمات إمكانية الوصول المخصصة.
+            </Text>
+          </View>
+        </View>
+      </View>
+    );
+  }
+
   return (
     <Pressable
       onPress={() => {
         openSettings();
-        // Re-check after returning
         setTimeout(refresh, 2000);
       }}
       style={[
@@ -35,7 +62,7 @@ export function AutoSendSetupBanner() {
             فعّل الإرسال التلقائي
           </Text>
           <Text style={[styles.sub, { color: "#C2410C" }]}>
-            اضغط هنا لتفعيل خدمة Schedo في إعدادات إمكانية الوصول حتى تُرسل
+            اضغط هنا لتفعيل خدمة رسالة في إعدادات إمكانية الوصول حتى تُرسل
             الرسائل تلقائياً.
           </Text>
         </View>
@@ -53,6 +80,37 @@ export function AutoSendSetupCard() {
   const { accessibilityOk, refresh, openSettings } = useWaAutoSetup();
 
   if (Platform.OS !== "android") return null;
+
+  if (isExpoGo) {
+    return (
+      <View
+        style={[
+          styles.card,
+          { backgroundColor: "#F0F9FF", borderColor: "#7DD3FC" },
+        ]}
+      >
+        <View style={styles.cardHeader}>
+          <View style={[styles.iconCircle, { backgroundColor: "#E0F2FE" }]}>
+            <Feather name="info" size={28} color="#0369A1" />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.cardTitle, { color: "#0C4A6E" }]}>
+              الإرسال التلقائي
+            </Text>
+            <Text style={[styles.cardStatus, { color: "#0369A1" }]}>
+              يتطلب نسخة APK مثبتة
+            </Text>
+          </View>
+        </View>
+        <Text style={[styles.cardDesc, { color: "#0369A1" }]}>
+          ميزة الإرسال التلقائي عبر خدمة إمكانية الوصول لا تعمل في Expo Go
+          لأنها تعتمد على خدمة أندرويد مخصصة مضمّنة في ملف APK التطبيق.
+          لاستخدام هذه الميزة، يجب بناء التطبيق وتثبيته مباشرة على جهازك
+          عبر EAS Build.
+        </Text>
+      </View>
+    );
+  }
 
   return (
     <View
@@ -138,7 +196,7 @@ export function AutoSendSetupCard() {
 
 const steps = [
   'اضغط "فتح إعدادات إمكانية الوصول"',
-  'ابحث عن "Schedo إرسال تلقائي"',
+  'ابحث عن تطبيق "رسالة" في القائمة',
   "افتحه واضغط تشغيل",
   "وافق على الإذن",
 ];
