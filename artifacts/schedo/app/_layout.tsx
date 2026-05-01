@@ -5,9 +5,6 @@ import {
   Cairo_700Bold,
   useFonts,
 } from "@expo-google-fonts/cairo";
-import Feather from "@expo/vector-icons/Feather";
-import FontAwesome5 from "@expo/vector-icons/FontAwesome5";
-import Ionicons from "@expo/vector-icons/Ionicons";
 import { useRouter, Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -104,16 +101,22 @@ function RootLayoutNav() {
 }
 
 export default function RootLayout() {
-  // Cairo + lightweight icon fonts (Feather ~55KB, Ionicons ~340KB).
-  // These must load before the app renders for correct text and common icons.
+  // Load Cairo + icon fonts from local assets (avoids pnpm symlink issues in
+  // Expo Go). Font key names must match what each icon component expects:
+  //   Feather → "Feather", Ionicons → "Ionicons",
+  //   FontAwesome5 brand → "FontAwesome5Free-Brand"
   const [fontsLoaded, fontError] = useFonts({
     Cairo_400Regular,
     Cairo_500Medium,
     Cairo_600SemiBold,
     Cairo_700Bold,
-    ...Feather.font,
-    ...Ionicons.font,
-    ...FontAwesome5.font,
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    Feather: require("../assets/fonts/Feather.ttf"),
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    Ionicons: require("../assets/fonts/Ionicons.ttf"),
+    // Only the Brands sub-font is needed (WhatsApp logo)
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    "FontAwesome5Free-Brand": require("../assets/fonts/FontAwesome5_Brands.ttf"),
   });
 
   // Safety timeout: render the app after 4 s even if fonts are still loading
