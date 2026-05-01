@@ -1,7 +1,8 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Contacts from "expo-contacts";
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
+  AppState,
   Modal,
   Platform,
   Pressable,
@@ -40,6 +41,9 @@ export function PermissionsOnboarding({ onDone }: Props) {
   const [contactsGranted, setContactsGranted] = useState(false);
   const [notifGranted, setNotifGranted] = useState(false);
   const [accessibilityOk, setAccessibilityOk] = useState(false);
+  // Track whether user just tapped the accessibility button so we can
+  // re-check status when the app comes back to the foreground.
+  const awaitingAccessibility = useRef(false);
 
   const checkPermissions = useCallback(async () => {
     // Contacts
@@ -83,6 +87,24 @@ export function PermissionsOnboarding({ onDone }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Re-check accessibility when the app comes back to the foreground
+  // (user returned from Android Accessibility Settings).
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (nextState) => {
+      if (nextState === "active" && awaitingAccessibility.current) {
+        awaitingAccessibility.current = false;
+        if (Platform.OS === "android") {
+          try {
+            setAccessibilityOk(isAccessibilityServiceEnabled());
+          } catch {
+            // native module may not be available in Expo Go
+          }
+        }
+      }
+    });
+    return () => sub.remove();
+  }, []);
+
   const requestContacts = async () => {
     const { status } = await Contacts.requestPermissionsAsync();
     setContactsGranted(status === "granted");
@@ -101,19 +123,14 @@ export function PermissionsOnboarding({ onDone }: Props) {
   };
 
   const requestAccessibility = () => {
+    // Mark that we're waiting for the user to return from settings,
+    // so the AppState listener knows to re-check accessibility on resume.
+    awaitingAccessibility.current = true;
     try {
       openAccessibilitySettings();
     } catch {
-      // ignore
+      awaitingAccessibility.current = false;
     }
-    // Re-check after a delay
-    setTimeout(() => {
-      try {
-        setAccessibilityOk(isAccessibilityServiceEnabled());
-      } catch {
-        // ignore
-      }
-    }, 3000);
   };
 
   const handleDone = async () => {

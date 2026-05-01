@@ -1,4 +1,4 @@
-import { NativeModules, Platform } from "react-native";
+import { Linking, NativeModules, Platform } from "react-native";
 
 import { WhatsAppPackage } from "@/lib/types";
 
@@ -39,7 +39,16 @@ export function isAccessibilityServiceEnabled(): boolean {
 /** Opens Android Accessibility Settings so the user can enable the service. */
 export function openAccessibilitySettings(): void {
   if (Platform.OS !== "android") return;
-  WaAutoSender?.openAccessibilitySettings();
+  if (typeof WaAutoSender?.openAccessibilitySettings === "function") {
+    // Custom dev build: use native module (most reliable)
+    WaAutoSender.openAccessibilitySettings();
+  } else {
+    // Expo Go fallback: send the Accessibility Settings intent via Linking
+    Linking.sendIntent("android.settings.ACCESSIBILITY_SETTINGS").catch(() => {
+      // Ultimate fallback — open app's own settings page
+      Linking.openSettings();
+    });
+  }
 }
 
 /**
