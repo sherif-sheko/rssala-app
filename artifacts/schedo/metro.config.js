@@ -6,9 +6,12 @@ const projectRoot = __dirname;
 
 const config = getDefaultConfig(projectRoot);
 
-// pnpm monorepo: Metro must watch workspace root so it can find packages
-// from the shared .pnpm store (e.g. @expo/vector-icons font files).
-config.watchFolders = [workspaceRoot];
+// pnpm monorepo: watch only the workspace-level node_modules so Metro can
+// resolve packages from the shared .pnpm store. Watching the full workspace
+// root causes crashes when Metro encounters broken symlinks in .local/ folders.
+config.watchFolders = [
+  path.resolve(workspaceRoot, "node_modules"),
+];
 
 // Resolver must look in both the artifact's local node_modules AND the
 // workspace root's node_modules (where pnpm hoists shared deps).
@@ -17,7 +20,7 @@ config.resolver.nodeModulesPaths = [
   path.resolve(workspaceRoot, "node_modules"),
 ];
 
-// Ensure Metro can follow pnpm symlinks to the content-addressable store.
+// Follow pnpm symlinks to the content-addressable store.
 config.resolver.unstable_enableSymlinks = true;
 
 module.exports = config;
