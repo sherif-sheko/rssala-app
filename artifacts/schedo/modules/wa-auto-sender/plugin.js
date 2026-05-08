@@ -1,12 +1,60 @@
 // @ts-check
-const { withAndroidManifest, withAppBuildGradle } = require("@expo/config-plugins");
+const { withAndroidManifest, withDangerousMod } = require("@expo/config-plugins");
+const fs = require("fs");
+const path = require("path");
 
 /**
  * Expo config plugin for WaAutoSender.
- * Explicitly injects the AccessibilityService declaration and permissions
- * into the main AndroidManifest.xml so they are guaranteed to be present.
+ * 1. Copies accessibility_service_config.xml and strings into the main app res/
+ * 2. Explicitly injects the AccessibilityService, receivers, and permissions
+ *    into the main AndroidManifest.xml.
  */
 const withWaAutoSender = (config) => {
+  // Step 1: Copy res files from the module into the main app's android/app/src/main/res/
+  config = withDangerousMod(config, [
+    "android",
+    (cfg) => {
+      const projectRoot = cfg.modRequest.projectRoot;
+      const platformProjectRoot = cfg.modRequest.platformProjectRoot;
+
+      // Destination directories
+      const destXmlDir = path.join(
+        platformProjectRoot,
+        "app/src/main/res/xml"
+      );
+      const destValuesDir = path.join(
+        platformProjectRoot,
+        "app/src/main/res/values"
+      );
+
+      fs.mkdirSync(destXmlDir, { recursive: true });
+      fs.mkdirSync(destValuesDir, { recursive: true });
+
+      // Source: module's res files
+      const moduleResDir = path.join(
+        projectRoot,
+        "modules/wa-auto-sender/android/src/main/res"
+      );
+
+      // Copy accessibility_service_config.xml
+      const srcConfig = path.join(moduleResDir, "xml/accessibility_service_config.xml");
+      const destConfig = path.join(destXmlDir, "accessibility_service_config.xml");
+      if (fs.existsSync(srcConfig)) {
+        fs.copyFileSync(srcConfig, destConfig);
+      }
+
+      // Copy strings.xml content — merge with existing or write new file
+      const srcStrings = path.join(moduleResDir, "values/strings.xml");
+      const destStrings = path.join(destValuesDir, "wa_auto_sender_strings.xml");
+      if (fs.existsSync(srcStrings)) {
+        fs.copyFileSync(srcStrings, destStrings);
+      }
+
+      return cfg;
+    },
+  ]);
+
+  // Step 2: Inject into AndroidManifest.xml
   config = withAndroidManifest(config, (cfg) => {
     const manifest = cfg.modResults;
     const mainApp = manifest.manifest.application?.[0];
