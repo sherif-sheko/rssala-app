@@ -96,8 +96,7 @@
       "./modules/wa-auto-sender/plugin"
     ],
     "experiments": {
-      "typedRoutes": true,
-      "reactCompiler": true
+      "typedRoutes": true
     },
     "extra": {
       "eas": {
