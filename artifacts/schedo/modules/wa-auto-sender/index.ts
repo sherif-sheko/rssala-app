@@ -1,8 +1,14 @@
-import { Linking, NativeModules, Platform } from "react-native";
+import { Linking, Platform } from "react-native";
+import { requireNativeModule } from "expo-modules-core";
 
 import { WhatsAppPackage } from "@/lib/types";
 
-const { WaAutoSender } = NativeModules;
+let WaAutoSender: Record<string, (...args: unknown[]) => unknown> | null = null;
+try {
+  WaAutoSender = requireNativeModule("WaAutoSender");
+} catch {
+  // Native module not available (e.g. Expo Go)
+}
 
 export interface ScheduleWaParams {
   id: string;
@@ -15,37 +21,52 @@ export interface ScheduleWaParams {
 /** Schedule a WhatsApp auto-send job (Android only). */
 export function scheduleWaSend(params: ScheduleWaParams): void {
   if (Platform.OS !== "android") return;
-  WaAutoSender?.schedule(
-    params.id,
-    params.phone,
-    params.message,
-    params.scheduledAt,
-    params.waPackage ?? "com.whatsapp",
-  );
+  try {
+    WaAutoSender?.schedule(
+      params.id,
+      params.phone,
+      params.message,
+      params.scheduledAt,
+      params.waPackage ?? "com.whatsapp",
+    );
+  } catch {
+    // ignore
+  }
 }
 
 /** Cancel a previously scheduled job. */
 export function cancelWaSend(id: string): void {
   if (Platform.OS !== "android") return;
-  WaAutoSender?.cancel(id);
+  try {
+    WaAutoSender?.cancel(id);
+  } catch {
+    // ignore
+  }
 }
 
 /** Returns true if the Accessibility Service is enabled by the user. */
 export function isAccessibilityServiceEnabled(): boolean {
   if (Platform.OS !== "android") return false;
-  return WaAutoSender?.isAccessibilityEnabled() ?? false;
+  try {
+    return (WaAutoSender?.isAccessibilityEnabled() as boolean) ?? false;
+  } catch {
+    return false;
+  }
 }
 
 /** Opens Android Accessibility Settings so the user can enable the service. */
 export function openAccessibilitySettings(): void {
   if (Platform.OS !== "android") return;
-  if (typeof WaAutoSender?.openAccessibilitySettings === "function") {
-    // Custom dev build: use native module (most reliable)
-    WaAutoSender.openAccessibilitySettings();
-  } else {
-    // Expo Go fallback: send the Accessibility Settings intent via Linking
+  try {
+    if (typeof WaAutoSender?.openAccessibilitySettings === "function") {
+      WaAutoSender.openAccessibilitySettings();
+    } else {
+      Linking.sendIntent("android.settings.ACCESSIBILITY_SETTINGS").catch(() => {
+        Linking.openSettings();
+      });
+    }
+  } catch {
     Linking.sendIntent("android.settings.ACCESSIBILITY_SETTINGS").catch(() => {
-      // Ultimate fallback — open app's own settings page
       Linking.openSettings();
     });
   }
@@ -60,11 +81,10 @@ export function getInstalledWhatsAppApps(): WhatsAppPackage[] {
     return ["com.whatsapp", "com.whatsapp.w4b"];
   }
   try {
-    const result: string[] = WaAutoSender?.getInstalledWhatsAppApps?.() ?? [];
+    const result = (WaAutoSender?.getInstalledWhatsAppApps?.() as string[]) ?? [];
     if (result.length > 0) return result as WhatsAppPackage[];
   } catch {
     // fall through
   }
-  // Fallback: show both options so user can pick
   return ["com.whatsapp", "com.whatsapp.w4b"];
 }
