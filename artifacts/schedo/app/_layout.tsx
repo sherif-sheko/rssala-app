@@ -9,12 +9,13 @@ import { useRouter, Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React, { useEffect, useState } from "react";
-import { Platform } from "react-native";
+import { Alert, Platform } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { configureNotifications } from "@/lib/notifications";
+import { getLastCrash, clearLastCrash } from "@/modules/wa-auto-sender";
 
 try {
   SplashScreen.preventAutoHideAsync();
@@ -26,6 +27,23 @@ const queryClient = new QueryClient();
 
 function RootLayoutNav() {
   const router = useRouter();
+
+  // Check for crash from previous session and display it
+  useEffect(() => {
+    try {
+      const crash = getLastCrash();
+      if (crash) {
+        clearLastCrash();
+        Alert.alert(
+          "تقرير خطأ (Debug)",
+          crash.slice(0, 1500),
+          [{ text: "حسناً" }],
+        );
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
 
   useEffect(() => {
     configureNotifications().catch(() => {});

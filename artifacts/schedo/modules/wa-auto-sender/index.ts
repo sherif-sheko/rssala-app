@@ -70,6 +70,26 @@ export function openAccessibilitySettings(): void {
  * Returns which WhatsApp packages are actually installed on the device.
  * Falls back to both options on non-Android or if native module unavailable.
  */
+/** Returns the last native crash info (for debugging). Null if no crash. */
+export function getLastCrash(): string | null {
+  if (Platform.OS !== "android") return null;
+  try {
+    return (WaAutoSender?.getLastCrash() as string | null) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** Clears the saved crash info. */
+export function clearLastCrash(): void {
+  if (Platform.OS !== "android") return;
+  try {
+    WaAutoSender?.clearLastCrash();
+  } catch {
+    // ignore
+  }
+}
+
 export function getInstalledWhatsAppApps(): WhatsAppPackage[] {
   if (Platform.OS !== "android") {
     return ["com.whatsapp", "com.whatsapp.w4b"];
