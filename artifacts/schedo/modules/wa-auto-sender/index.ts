@@ -1,14 +1,8 @@
-import { Linking, Platform } from "react-native";
-import { requireNativeModule } from "expo-modules-core";
+import { Linking, NativeModules, Platform } from "react-native";
 
 import { WhatsAppPackage } from "@/lib/types";
 
-let WaAutoSender: Record<string, (...args: unknown[]) => unknown> | null = null;
-try {
-  WaAutoSender = requireNativeModule("WaAutoSender");
-} catch {
-  // Native module not available (e.g. Expo Go)
-}
+const { WaAutoSender } = NativeModules;
 
 export interface ScheduleWaParams {
   id: string;
@@ -48,7 +42,7 @@ export function cancelWaSend(id: string): void {
 export function isAccessibilityServiceEnabled(): boolean {
   if (Platform.OS !== "android") return false;
   try {
-    return (WaAutoSender?.isAccessibilityEnabled() as boolean) ?? false;
+    return WaAutoSender?.isAccessibilityEnabled() ?? false;
   } catch {
     return false;
   }
@@ -81,7 +75,7 @@ export function getInstalledWhatsAppApps(): WhatsAppPackage[] {
     return ["com.whatsapp", "com.whatsapp.w4b"];
   }
   try {
-    const result = (WaAutoSender?.getInstalledWhatsAppApps?.() as string[]) ?? [];
+    const result: string[] = WaAutoSender?.getInstalledWhatsAppApps?.() ?? [];
     if (result.length > 0) return result as WhatsAppPackage[];
   } catch {
     // fall through

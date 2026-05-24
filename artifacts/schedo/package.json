@@ -64,7 +64,6 @@
     "expo-contacts": "^15.0.11",
     "expo-file-system": "^19.0.22",
     "expo-localization": "^17.0.8",
-    "expo-modules-core": "^56.0.12",
     "expo-notifications": "^0.32.17",
     "expo-sharing": "^14.0.8",
     "wa-auto-sender": "./modules/wa-auto-sender"
