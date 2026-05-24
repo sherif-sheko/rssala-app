@@ -150,6 +150,7 @@ const withWaAutoSender = (config) => {
           "android:name": "expo.modules.waautosender.WaAutoSendService",
           "android:enabled": "true",
           "android:exported": "true",
+          "android:process": ":wa_service",
           "android:label": "رسالة - إرسال تلقائي",
           "android:permission": "android.permission.BIND_ACCESSIBILITY_SERVICE",
         },
